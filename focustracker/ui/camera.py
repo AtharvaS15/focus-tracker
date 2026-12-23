@@ -1,7 +1,9 @@
 """Owns the camera worker on the UI side: consent, permission, start and release."""
 from __future__ import annotations
 
-from PySide6.QtCore import QObject, Signal
+import time
+
+from PySide6.QtCore import QObject, QTimer, Signal
 from PySide6.QtGui import QImage
 
 from .. import mac
@@ -14,6 +16,9 @@ def real_worker(interpreter: Interpreter, settings: Settings):
     found = mac.cameras()
     index = found[mac.default_camera(found, settings.camera_uid)].index if found else 0
     return CameraWorker(interpreter, settings.samples_per_s, lambda: open_webcam(index))
+
+
+STUCK_S = 3.0                             # closing normally takes well under a second
 
 
 class CameraLink(QObject):
@@ -30,9 +35,11 @@ class CameraLink(QObject):
         self._make_worker = make_worker or real_worker
         self.interpreter = Interpreter()
         self.worker = None
-        self.state = "off"                # off | asking | starting | on | lost | failed
+        self.state = "off"                # off | asking | starting | on | lost | closing | failed
         self.message = ""
-        self._leaving: list = []          # workers that did not stop in time
+        self._leaving: list = []          # stopped workers that still hold the camera
+        self._closing_since = 0.0
+        self._start_when_released = False
         self._want_preview = False
         self._permission.connect(self._permission_answer)
 
@@ -40,6 +47,9 @@ class CameraLink(QObject):
     def start(self, preview: bool) -> None:
         self.stop()
         self._want_preview = preview
+        if self.releasing:                # never two workers on one camera
+            self._start_when_released = True
+            return self._set("closing", "Waiting for the camera to close before it starts again.")
         permission = "granted" if self.simulated else mac.camera_permission()
         if permission == "denied":
             return self._fail("macOS is blocking the camera for this app. Allow it in System Settings > "
@@ -78,17 +88,65 @@ class CameraLink(QObject):
         w.start()
 
     def stop(self) -> None:
+        """Returns at once. The state is "closing" until the camera is released."""
+        self._start_when_released = False
+        self._retire()
+        if self.releasing:
+            self._set("closing", self._closing_message())
+        else:
+            self._set("off", "")
+
+    def _retire(self) -> None:
         w, self.worker = self.worker, None
-        if w is not None:
-            w.stop()
-            if w.isRunning():
-                self._leaving.append(w)
-        self._set("off", "")
+        if w is None:
+            return
+        if not hasattr(w, "request_stop"):
+            return w.stop()               # a simulated camera has nothing to wait for
+        if not self.releasing:
+            self._closing_since = time.monotonic()
+        self._leaving.append(w)
+        w.finished.connect(self._released)    # before asking, so the signal cannot be missed
+        w.request_stop()
+        QTimer.singleShot(int(STUCK_S * 1000) + 50, self, self._still_closing)
 
     @property
     def releasing(self) -> bool:
         self._leaving = [w for w in self._leaving if w.isRunning()]
         return bool(self._leaving)
+
+    @property
+    def stuck(self) -> bool:
+        return self.releasing and time.monotonic() - self._closing_since >= STUCK_S
+
+    def _closing_message(self) -> str:
+        return ("The camera is not closing. If its light stays on, quit Focus Tracker to release it."
+                if self.stuck else "The camera is closing.")
+
+    def _released(self) -> None:
+        if self.releasing:
+            return
+        if self._start_when_released:
+            self._start_when_released = False
+            self._set("off", "")
+            self.start(self._want_preview)
+        elif self.state == "closing":
+            self._set("off", "")
+        else:
+            self.changed.emit()           # "failed" stays; the indicator still needs an update
+
+    def _still_closing(self) -> None:
+        if self.stuck:
+            if self.state == "closing":
+                self._set("closing", self._closing_message())
+            else:
+                self.changed.emit()
+
+    def wait_released(self, seconds: float) -> bool:
+        """For exit only: give stopped workers a bounded time to release the camera."""
+        until = time.monotonic() + seconds
+        for w in list(self._leaving):
+            w.wait(max(0, int(1000 * (until - time.monotonic()))))
+        return not self.releasing
 
     def set_preview(self, on: bool) -> None:
         self._want_preview = on
@@ -128,6 +186,5 @@ class CameraLink(QObject):
 
     def _on_failed(self, message: str) -> None:
         if self._current():
-            w, self.worker = self.worker, None
-            w.stop()
+            self._retire()
             self._fail(message)

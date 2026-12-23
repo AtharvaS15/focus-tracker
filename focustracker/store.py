@@ -5,6 +5,7 @@ import csv
 import json
 import os
 import sqlite3
+from dataclasses import asdict
 from datetime import datetime, timedelta
 from pathlib import Path
 
@@ -27,7 +28,7 @@ CREATE INDEX IF NOT EXISTS events_session ON events(session_id, start);
 class Store:
     def __init__(self, path: Path | str):
         self.path = Path(path)
-        self.db = sqlite3.connect(self.path, isolation_level=None)
+        self.db = sqlite3.connect(self.path, isolation_level=None, timeout=1)
         os.chmod(self.path, 0o600)
         for pragma in ("foreign_keys=ON", "secure_delete=ON", "synchronous=FULL"):
             self.db.execute(f"PRAGMA {pragma}")
@@ -51,6 +52,8 @@ class Store:
                     "INSERT INTO events VALUES(?,?,?,?,?,?,?,?,?,?)",
                     [(e.id, s.id, e.start, e.end, e.label, e.source, json.dumps(e.causes), e.note,
                       json.dumps(e.evidence), json.dumps(e.detected)) for e in events])
+        if s.status != "active":
+            self._rescue_path(s.id).unlink(missing_ok=True)
 
     def sessions(self, where: str = "", args: tuple = ()) -> list[Session]:
         rows = self.db.execute(
@@ -78,9 +81,45 @@ class Store:
         return self.sessions("WHERE status!='active' AND started_at>=? AND started_at<?",
                              (int(first.timestamp() * US), int(last.timestamp() * US)))
 
+    def occupied(self, start: int, end: int, except_id: str) -> bool:
+        """Does another session cover any moment in [start, end), in unix microseconds?"""
+        return self.db.execute(
+            "SELECT 1 FROM sessions WHERE id!=? AND elapsed>0 AND started_at<? AND started_at+elapsed>? LIMIT 1",
+            (except_id, end, start)).fetchone() is not None
+
+    # A finished session that the database refused is kept in a small file beside it,
+    # so that quitting does not lose it. The next start moves it into the database.
+    def _rescue_path(self, session_id: str) -> Path:
+        return self.path.parent / f"unsaved-{session_id}.json"
+
+    def rescue(self, s: Session, events: list[Interval]) -> bool:
+        path = self._rescue_path(s.id)
+        try:
+            with open(path, "w", opener=lambda p, flags: os.open(p, flags, 0o600)) as handle:
+                json.dump({"session": asdict(s), "events": [asdict(e) for e in events]}, handle)
+                handle.flush()
+                os.fsync(handle.fileno())
+            return True
+        except OSError:
+            path.unlink(missing_ok=True)      # half a file is worse than the last checkpoint
+            return False
+
+    def _restore_rescued(self) -> None:
+        for path in self.path.parent.glob("unsaved-*.json"):
+            try:
+                data = json.loads(path.read_text())
+                s, events = Session(**data["session"]), [Interval(**e) for e in data["events"]]
+            except (OSError, ValueError, KeyError, TypeError):
+                continue                      # unreadable: leave the file for inspection
+            try:
+                self.save(s, events)          # also removes the file
+            except sqlite3.Error:
+                continue                      # still refused: try again at the next start
+
     def recover(self) -> list[Session]:
         """Close sessions that were still running when the app died, at the last
         saved instant. Later time is unknown, so it is not counted."""
+        self._restore_rescued()
         found = self.sessions("WHERE status='active'")
         for s in found:
             events = []
@@ -100,6 +139,8 @@ class Store:
     def delete_all(self) -> None:
         self.db.execute("DELETE FROM sessions")
         self.db.execute("VACUUM")
+        for path in self.path.parent.glob("unsaved-*.json"):
+            path.unlink(missing_ok=True)
 
     def export_csv(self, path: Path | str, include_text: bool) -> int:
         """One 'session' row per session followed by one 'event' row per interval.
@@ -140,4 +181,11 @@ class _transaction:
         self.db.execute("BEGIN IMMEDIATE")
 
     def __exit__(self, kind, *_):
-        self.db.execute("ROLLBACK" if kind else "COMMIT")
+        try:
+            if not kind:
+                self.db.execute("COMMIT")
+        finally:
+            # Also after a failed COMMIT, which would otherwise block every later save.
+            # SQLite has already rolled back by itself after some errors.
+            if self.db.in_transaction:
+                self.db.execute("ROLLBACK")

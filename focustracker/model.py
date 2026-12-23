@@ -23,6 +23,7 @@ CAUSES = {
     "phone": "phone in view",
     "away": "no face in view",
     "signal": "camera gave no usable picture",
+    "off": "camera was turned off",
     "sleep": "Mac was asleep",
     "closed": "app was not running",
     "manual": "paused by you",

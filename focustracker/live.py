@@ -2,6 +2,8 @@
 tests drive it with fake clocks."""
 from __future__ import annotations
 
+import sqlite3
+
 from . import clock
 from .accounting import Summary, summarize
 from .cues import GapFiller
@@ -12,6 +14,14 @@ from .store import Store
 
 SAVE_EVERY = 5 * US
 SLEEP_MIN = 2 * US
+
+
+class CannotContinue(ValueError):
+    """The session cannot go on, because later time already belongs to another one."""
+
+
+def can_continue(store: Store, session: Session, wall: int) -> bool:
+    return not store.occupied(session.started_at + session.elapsed, wall, session.id)
 
 
 class LiveSession:
@@ -27,6 +37,7 @@ class LiveSession:
         self.filler = GapFiller()
         self._saved_revision = -1
         self._saved_at = offset
+        self.save_error = ""          # why the latest save failed; "" when all is saved
         session.status = "active"
         self._persist(force=True)
 
@@ -41,7 +52,10 @@ class LiveSession:
                  clocks=clock) -> "LiveSession":
         """Continue an ended or recovered session. The time in between is added as
         one unresolved interval, never as focus. The camera stays off until the user
-        turns it on again."""
+        turns it on again. Refused if another session already covers that time, since
+        history would then count it twice."""
+        if not can_continue(store, session, clocks.wall()):
+            raise CannotContinue("Another session was recorded after this one ended.")
         intervals = store.events(session.id)
         now = max(session.elapsed, clocks.wall() - session.started_at)
         if now > session.elapsed:
@@ -51,7 +65,8 @@ class LiveSession:
         return cls(store, settings, session, intervals, clocks, camera=False)
 
     def now(self) -> int:
-        return self.clocks.now() - self._base
+        """Session time. It stands still once the session is finished."""
+        return self.engine.t if self.engine.finished else self.clocks.now() - self._base
 
     # ---- inputs ----
     def observe(self, clock_us: int, face: bool, phone: bool) -> None:
@@ -86,17 +101,25 @@ class LiveSession:
         self._persist()
 
     def label(self, interval_id: str, label: str, note: str | None = None) -> None:
-        self.engine.label(interval_id, label, note)
+        self.engine.label(interval_id, label, note, self.now())
         self._persist()
 
     def finish(self) -> Session:
+        """End the session, then save it. If saving fails the error is raised, the
+        session stays finished in memory, and calling this again retries the save."""
         if not self.engine.finished:
             self.tick()                       # notices sleep that ended just now
             self._flush()
             self.engine.finish(self.now())
             self.session.elapsed = self.engine.t
             self.session.status = "done"
+        try:
             self.store.save(self.session, self.engine.intervals)
+        except sqlite3.Error as e:
+            self.save_error = str(e)
+            self.store.rescue(self.session, self.engine.intervals)
+            raise
+        self.save_error = ""
         return self.session
 
     # ---- outputs ----
@@ -111,7 +134,16 @@ class LiveSession:
             return
         t = self.now()
         changed = self.engine.revision != self._saved_revision
-        if force or changed or t - self._saved_at >= SAVE_EVERY:
-            self.session.elapsed = max(t, self.session.elapsed)
+        due = t - self._saved_at >= SAVE_EVERY
+        if not (force or due or (changed and not self.save_error)):
+            return                            # after a failure, retry only every few seconds
+        self.session.elapsed = max(t, self.session.elapsed)
+        self._saved_at = t
+        try:
             self.store.save(self.session, self.engine.intervals if force or changed else None)
-            self._saved_revision, self._saved_at = self.engine.revision, t
+        except sqlite3.Error as e:
+            if force:
+                raise                         # a session that cannot be saved must not start
+            self.save_error = str(e)          # timing goes on; the timer shows the problem
+        else:
+            self._saved_revision, self.save_error = self.engine.revision, ""

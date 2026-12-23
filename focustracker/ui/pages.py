@@ -200,7 +200,9 @@ class SetupPage(Page):
 
     def refresh(self) -> None:
         state = self.link.state
-        self.power.setText("Turn on camera" if state in ("off", "failed") else "Turn off camera")
+        self.power.setText({"off": "Turn on camera", "failed": "Turn on camera",
+                            "closing": "Camera is closing"}.get(state, "Turn off camera"))
+        self.power.setEnabled(state != "closing")
         self.go.setEnabled(state == "on")
         if state != "on":
             self.preview.boxes = []

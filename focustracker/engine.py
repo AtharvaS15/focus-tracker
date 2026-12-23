@@ -16,13 +16,18 @@ Rules
   for ``return`` (inclusive). A shorter clear spell does not split it.
 * A manual pause closes only through a manual resume.
 * Missing observations open an unresolved interruption from the last good one.
+* A label covers only time that was known when it was given. If the camera stops
+  reporting during a labelled interruption, the labelled part ends there and an
+  unresolved one follows. A manual pause is held by the user, so it is not split.
+* "Still studying" and a manual resume silence only the cues that caused the
+  interruption. Any other cue keeps its own onset and can still qualify.
 """
 from __future__ import annotations
 
 from collections import deque
 from dataclasses import dataclass
 
-from .model import BREAK, STUDYING, US, Interval
+from .model import BREAK, STUDYING, UNRESOLVED, US, Interval
 
 EVIDENCE_LIMIT = 200
 
@@ -96,16 +101,13 @@ class Engine:
         t0 = max(t0, self.t)
         if self.camera and "signal" not in self.suppressed:
             if self.lost:
-                if self.open and "sleep" not in self.open.causes:
-                    self.open.causes.append("sleep")
-                    self.revision += 1
+                if self.open:
+                    self._unknown(t0, "sleep")
             else:
                 self._advance(t0)
                 self._lose(t0, "sleep")
         elif self.open:
-            if not self.latched and "sleep" not in self.open.causes:
-                self.open.causes.append("sleep")
-            self.revision += 1
+            self._unknown(t0, "sleep")
         else:
             self._open(t0, "sleep")
             self._close(t1)
@@ -131,6 +133,7 @@ class Engine:
         t = self._act(t)
         if not self.open or self.finished:
             return
+        causes = self.open.causes
         if self.latched:
             self._close(t)
             for cue, since in self.onset.items():   # a cue must qualify afresh
@@ -138,32 +141,40 @@ class Engine:
                     self.onset[cue] = max(since, t)
         else:
             self._close(self.clear_since if self.clear_since is not None else t)
-            self._suppress_active()
+            self._suppress(causes)
         if self.lost:
             self.suppressed.add("signal")
         self._recompute_clear(t)
 
     def still_studying(self, t: int, interval_id: str | None = None) -> None:
         """Give the time back. If the interruption is still open, resume at once
-        and ignore the same continuous cue until it clears."""
+        and ignore the cues that caused it until they clear."""
         t = self._act(t)
         if self.open and interval_id in (None, self.open.id):
+            causes = self.open.causes
             self.open.label = STUDYING
             self._close(t)
-            self._suppress_active()
+            self._suppress(causes)
             if self.lost:
                 self.suppressed.add("signal")
             self._recompute_clear(t)
         else:
             self.label(interval_id, STUDYING)
 
-    def label(self, interval_id: str | None, label: str, note: str | None = None) -> None:
+    def label(self, interval_id: str | None, label: str, note: str | None = None,
+              t: int | None = None) -> None:
+        """Label an interval. With `t`, a label given while the camera is not
+        reporting covers the interruption up to t; what follows stays unresolved."""
         for iv in self.intervals:
             if iv.id == interval_id:
                 iv.label = label
                 if note is not None:
                     iv.note = note
                 self.revision += 1
+                if iv is self.open and self.lost and t is not None and not self.finished:
+                    self.t = max(self.t, t)
+                    self._unknown(self.t, "signal")
+                break
 
     def camera_on(self, t: int) -> None:
         t = self._act(t)
@@ -180,6 +191,8 @@ class Engine:
         self.lost = False
         self._reset_cues()
         if self.open:
+            if self.open.label != UNRESOLVED:
+                self._unknown(t, "off")
             self.latched = True
 
     def finish(self, t: int) -> None:
@@ -247,11 +260,22 @@ class Engine:
     def _lose(self, t: int, cause: str) -> None:
         self.lost = True
         self._reset_cues(keep_signal=True)
+        if "signal" not in self.suppressed:
+            self._unknown(t, cause)
         self._note(t, "no signal" if cause == "signal" else "asleep")
-        if self.latched or "signal" in self.suppressed:
-            return
+
+    def _unknown(self, t: int, cause: str) -> None:
+        """Nothing is known from t on. An unresolved interruption simply goes on; a
+        labelled one ends at t, because its label says nothing about later time."""
         if self.open is None:
             self._open(t, cause)
+        elif self.open.source == "manual":
+            return
+        elif self.open.label != UNRESOLVED:
+            latched = self.latched
+            self._close(max(t, self.open.start))
+            self._open(max(t, self.floor), cause)
+            self.latched = latched
         elif cause not in self.open.causes:
             self.open.causes.append(cause)
             self.revision += 1
@@ -262,8 +286,8 @@ class Engine:
         self.clear_since = None
         self._state = None
 
-    def _suppress_active(self) -> None:
-        self.suppressed |= {c for c, s in self.onset.items() if s is not None}
+    def _suppress(self, causes: list[str]) -> None:
+        self.suppressed |= {c for c, s in self.onset.items() if s is not None and c in causes}
 
     def _recompute_clear(self, t: int) -> None:
         busy = any(s is not None and c not in self.suppressed for c, s in self.onset.items())

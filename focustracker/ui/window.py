@@ -1,6 +1,7 @@
 """The application object: connects pages, the running session, camera and store."""
 from __future__ import annotations
 
+import sqlite3
 from pathlib import Path
 
 from PySide6.QtCore import QEvent, QObject, QStandardPaths, QTimer
@@ -10,7 +11,7 @@ from PySide6.QtWidgets import (QApplication, QFileDialog, QMainWindow, QMessageB
 from .. import clock, mac
 from ..accounting import weighted
 from ..cues import find_resting
-from ..live import LiveSession
+from ..live import CannotContinue, LiveSession, can_continue
 from ..model import STUDYING, US
 from ..settings import Settings
 from ..store import Store
@@ -21,6 +22,7 @@ from .timer import TimerWindow
 from .widgets import card, label
 
 CONTINUE_WITHIN = 12 * 3600 * US
+EXIT_WAIT_S = 3.0
 
 
 class FocusApp(QObject):
@@ -51,6 +53,11 @@ class FocusApp(QObject):
             banner, inner = card("notice", 10)
             inner.addWidget(label("Simulated data. The camera is not used, and nothing here is saved to your history."))
             box.addWidget(banner)
+        self.camera_banner, inner = card("notice", 10)      # outside a session, where no timer shows it
+        self.camera_banner_text = label("", wrap=True)
+        inner.addWidget(self.camera_banner_text)
+        self.camera_banner.hide()
+        box.addWidget(self.camera_banner)
         box.addWidget(self.stack)
         self.main.setCentralWidget(holder)
         self.start, self.setup = StartPage(), SetupPage(self.link, self.settings, self.save_settings)
@@ -90,6 +97,7 @@ class FocusApp(QObject):
         self.link.observed.connect(self._observed)
         self.link.trouble.connect(self._trouble)
         self.link.changed.connect(self._refresh)
+        self.link.changed.connect(self._camera_stuck)
         self.pulse = QTimer(self)
         self.pulse.setInterval(250)
         self.pulse.timeout.connect(self._tick)
@@ -123,7 +131,9 @@ class FocusApp(QObject):
             return
         self._review_from = "history" if self.stack.currentWidget() is self.history else "start"
         s = found[0]
-        self.review.load(s, clock.wall() - (s.started_at + s.elapsed) < CONTINUE_WITHIN)
+        now = clock.wall()
+        self.review.load(s, now - (s.started_at + s.elapsed) < CONTINUE_WITHIN
+                         and can_continue(self.store, s, now))
         self.start.notice.hide()
         self.stack.setCurrentWidget(self.review)
 
@@ -149,15 +159,23 @@ class FocusApp(QObject):
         if mode == "manual":
             self.link.stop()
         self.link.set_preview(False)
-        self._run(LiveSession.begin(self.store, self.settings, *self.plan, mode))
+        self._run(lambda: LiveSession.begin(self.store, self.settings, *self.plan, mode))
 
     def carry_on(self, session_id: str) -> None:
         found = self.store.sessions("WHERE id=?", (session_id,))
         if found and not self.live:
             self.start.notice.hide()
-            self._run(LiveSession.carry_on(self.store, self.settings, found[0]))
+            self._run(lambda: LiveSession.carry_on(self.store, self.settings, found[0]))
 
-    def _run(self, live: LiveSession) -> None:
+    def _run(self, make) -> None:
+        try:
+            live = make()
+        except CannotContinue as e:
+            return self._tell("This session cannot be continued", f"{e} Start a new session instead, so that "
+                              "no time is counted twice.")
+        except sqlite3.Error as e:
+            self.link.stop()
+            return self._tell("The session could not start", f"Your history file cannot be written: {e}")
         self.live = live
         self.recent_detections = []
         self.allow_sleep_again = mac.prevent_app_nap()
@@ -165,12 +183,18 @@ class FocusApp(QObject):
         self._refresh()
         self.main.hide()
 
-    def finish(self) -> None:
-        if not self.live:
-            return
-        live, self.live = self.live, None
-        session = live.finish()
+    def finish(self) -> bool:
+        """End and save the session. The camera is released first, whatever happens
+        next. Returns False if the session is still here because it was not saved."""
         self.link.stop()
+        if not self.live:
+            return True
+        try:
+            session = self.live.finish()
+        except sqlite3.Error:
+            self._refresh()                   # shows the problem and a way to retry
+            return False
+        self.live = None
         self.allow_sleep_again()
         self.timer.hide()
         if not self.quitting:
@@ -178,9 +202,15 @@ class FocusApp(QObject):
             self.open_session(session.id)
             self.main.show()
             self.main.raise_()
+        return True
 
-    def _timer_closed(self) -> None:
-        self.finish()
+    def _timer_closed(self) -> bool:
+        return self.finish() or self.quitting
+
+    def _camera_stuck(self) -> None:
+        self.camera_banner.setVisible(self.link.stuck)
+        if self.link.stuck:
+            self.camera_banner_text.setText(self.link.message or "The camera is not closing.")
 
     def toggle(self) -> None:
         if self.live:
@@ -194,7 +224,7 @@ class FocusApp(QObject):
             self._refresh()
 
     def start_camera(self) -> None:
-        if self.live:
+        if self.live and not self.live.engine.finished:
             if not self.live.engine.camera:
                 self.live.act("camera_on")
             self.link.start(preview=False)
@@ -212,6 +242,9 @@ class FocusApp(QObject):
                 self.live.act("still_studying", interval_id)
             else:
                 self.live.label(interval_id, kind, note)
+                rest = self.live.engine.open
+                if rest and rest.id != interval_id and rest.start == self.live.engine.t:
+                    self.timer.dismissed.add(rest.id)   # the user just answered; ask about the rest later
             self._refresh()
 
     def phone_is_resting(self, interval_id: str) -> None:
@@ -255,6 +288,13 @@ class FocusApp(QObject):
         box.exec()
         return choices.get(box.clickedButton())
 
+    def _tell(self, title: str, text: str) -> None:
+        """An explanation that follows a button press."""
+        box = QMessageBox(self.main)
+        box.setText(title)
+        box.setInformativeText(text)
+        box.exec()
+
     def delete_session(self, session_id: str) -> None:
         if self._ask("Delete this session?", "Its timeline and notes are removed permanently.", "Delete"):
             self.store.delete(session_id)
@@ -288,7 +328,10 @@ class FocusApp(QObject):
 
     def shutdown(self) -> None:
         self.quitting = True
-        self.finish()
-        self.link.stop()
-        self.pulse.stop()
-        self.store.close()
+        try:
+            self.finish()                     # stops the camera before it saves
+        finally:
+            self.link.stop()
+            self.pulse.stop()
+            self.store.close()
+            self.link.wait_released(EXIT_WAIT_S)

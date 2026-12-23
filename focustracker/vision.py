@@ -118,9 +118,14 @@ class CameraWorker(QThread):
         self._detector_factory = detector_factory
         self._stop = False
 
-    def stop(self) -> None:
-        """Ask the thread to end and wait until the camera is released."""
+    def request_stop(self) -> None:
+        """Ask the thread to release the camera and end. Returns at once: a native
+        capture call cannot be interrupted, so `finished` tells when it is done."""
         self._stop = True
+
+    def stop(self) -> None:
+        """As request_stop, but wait. Not for the UI thread."""
+        self.request_stop()
         self.wait(8000)
 
     def run(self) -> None:

@@ -65,6 +65,12 @@ def main() -> int:
     lock.unlock()
     if scratch:
         scratch.cleanup()
+    if focus.link.releasing:
+        # A native capture call is stuck. Everything is saved; ending the process is
+        # the one sure way to release the camera, and avoids destroying a live thread.
+        sys.stdout.flush()
+        sys.stderr.flush()
+        os._exit(code)
     return code
 
 

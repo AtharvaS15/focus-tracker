@@ -88,6 +88,13 @@ class TimerWindow(QWidget):
                             button("Try again", self.start_camera.emit), None))
         box.addWidget(self.trouble)
 
+        self.unsaved, inner = card("notice", 12)
+        self.unsaved_text = label("", wrap=True)
+        self.unsaved_text.setMaximumWidth(292)
+        inner.addWidget(self.unsaved_text)
+        self.unsaved.hide()
+        box.addWidget(self.unsaved)
+
         self.prompt, inner = card("prompt", 12)
         self.prompt_text = label("", wrap=True)
         inner.addWidget(self.prompt_text)
@@ -145,11 +152,26 @@ class TimerWindow(QWidget):
         self._status(live, link, now)
         self._camera(session, engine, link)
         self._prompt(live)
+        self._saving(live)
+
+    def _saving(self, live) -> None:
+        over = live.engine.finished
+        self.main.setEnabled(not over)
+        self.done.setText("Save again" if over else "Finish")
+        self._show(self.unsaved, bool(live.save_error))
+        if live.save_error:
+            self.unsaved_text.setText(
+                f"This session is finished but not saved ({live.save_error}). It is kept here. "
+                "Free some disk space or close other programs using the file, then press Save again."
+                if over else
+                f"Recent changes are not saved ({live.save_error}). Timing continues and saving is retried.")
 
     def _status(self, live, link, now) -> None:
         e, open_ = live.engine, live.engine.open
         since = f"since {hhmm(live.session, open_.start)}" if open_ else ""
-        if e.status == "paused":
+        if e.status == "finished":
+            text, look = "Finished, not saved yet", ("pause", "phone")
+        elif e.status == "paused":
             text = (f"Paused by you {since}" if open_.source == "manual" else f"Paused {since}. Press Resume")
             look = ("pause", "dim")
         elif e.status == "interrupted":
@@ -167,14 +189,16 @@ class TimerWindow(QWidget):
         self.main.setText("Resume" if open_ else "Pause")
 
     def _camera(self, session, engine, link) -> None:
-        self._show(self.camera_row, session.mode == "camera")
+        self._show(self.camera_row, session.mode == "camera" and (not engine.finished or link.releasing))
         on = link.state not in ("off", "failed")
         text = {"off": "Camera off", "asking": "Camera: waiting for permission", "starting": "Camera starting",
-                "on": "Camera on", "lost": "Camera on, no picture", "failed": "Camera off after a problem"}[link.state]
-        if not on and link.releasing:
-            text = "Camera is closing"
+                "on": "Camera on", "lost": "Camera on, no picture", "closing": "Camera is closing",
+                "failed": "Camera off after a problem"}[link.state]
+        if link.releasing:
+            text = "Camera not closing. Quit to release it" if link.stuck else "Camera is closing"
+        self._show(self.camera_button, not link.releasing)
         self.camera_text.setText(text)
-        self.camera_dot.show_as("on" if on else "off", {"on": "good", "lost": "phone"}.get(link.state, "dim"))
+        self.camera_dot.show_as("on" if on else "off", {"on": "good", "lost": "phone", "closing": "phone"}.get(link.state, "dim"))
         self.camera_button.setText("Stop camera" if on else "Turn camera on")
         self._camera_is_on = on
         missing = engine.camera and engine.lost and engine.status == "interrupted"
@@ -251,6 +275,7 @@ class TimerWindow(QWidget):
         self.pinned.emit(on)
 
     def closeEvent(self, event) -> None:
-        if self.on_close:
-            self.on_close()
-        event.accept()
+        if self.on_close and not self.on_close():
+            event.ignore()                    # the session could not be saved; keep it in sight
+        else:
+            event.accept()
