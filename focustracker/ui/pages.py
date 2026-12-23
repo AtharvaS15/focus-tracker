@@ -1,15 +1,17 @@
 """Start, camera setup, history and preferences pages."""
 from __future__ import annotations
 
+from collections import deque
 from datetime import datetime, timedelta
 
 from PySide6.QtCore import Qt, QTimer, Signal
 from PySide6.QtWidgets import (QAbstractItemView, QButtonGroup, QCheckBox, QComboBox, QDoubleSpinBox,
-                               QFormLayout, QHeaderView, QLineEdit, QSpinBox, QTableWidget,
+                               QFormLayout, QHeaderView, QLineEdit, QScrollArea, QSpinBox, QTableWidget,
                                QTableWidgetItem, QVBoxLayout, QWidget)
 
 from .. import mac
 from ..accounting import weighted
+from ..behavior import Baseline, FaceReading
 from ..cues import find_resting
 from ..model import US, fmt_dur, fmt_pct
 from ..settings import LIMITS
@@ -133,6 +135,9 @@ class SetupPage(Page):
         super().__init__()
         self.link, self.settings, self.save_settings = link, settings, save_settings
         self.calibrating = None
+        self.readings: deque = deque(maxlen=9)    # the last three seconds or so, in memory only
+        self.learning: str | None = None          # "main" or "second" while a posture is learned
+        self.posture_set = False                  # and it worked during this visit
         self.box.addLayout(row(label("Set up the camera", "title"), None, button("Back", self.back.emit, "link")))
         self.box.addWidget(label(
             "Pictures are analysed on this Mac, a few each second, and then discarded. Nothing is "
@@ -149,6 +154,10 @@ class SetupPage(Page):
         checks, box = card(margin=14)
         self.marks = {}
         for key, extra in (("face", None),
+                           ("posture", (button("Set screen posture", self._posture,
+                                               hint="Look at the screen as you normally do, then press"),)),
+                           ("second", (button("Set second screen", self._second,
+                                              hint="Look at the second screen, then press"),)),
                            ("phone", (button("Phone is resting here", self._calibrate,
                                              hint="Leave the phone where it normally lies, then press"),
                                       button("Forget", self._forget, "link", "Forget the resting place"))),
@@ -158,10 +167,14 @@ class SetupPage(Page):
             line.setStretch(1, 1)
             box.addLayout(line)
             self.marks[key] = (dot, text)
+            if key == "second":
+                self.second_row = [line.itemAt(i).widget() for i in range(line.count()) if line.itemAt(i).widget()]
         self.box.addWidget(checks)
-        self.person = QCheckBox("I will be looking down at paper (count my upper body when my face is hidden)")
+        self.person = QCheckBox("Using paper: I will be looking down to read or write")
         self.person.toggled.connect(self._person)
-        self.box.addWidget(self.person)
+        self.screens = QCheckBox("I use a second screen, beside or above this one")
+        self.screens.toggled.connect(self._screens)
+        self.box.addLayout(row(self.person, self.screens, None))
         self.go = button("Start session", self.start.emit, "primary")
         self.box.addLayout(row(button("Use Manual instead", self.use_manual.emit), None, self.go))
         link.changed.connect(self.refresh)
@@ -180,6 +193,13 @@ class SetupPage(Page):
         else:
             self.device.addItem("No camera found")
         self.person.setChecked(self.settings.accept_person)
+        self.person.setToolTip("Looking down is not reported, and your upper body counts when your face is hidden. "
+                               "A visible phone is still reported.")
+        self.screens.setChecked(self.settings.second_screen)
+        self.screens.setToolTip("Looking at the second screen, or turning between the two, is not reported.")
+        self._show_second()
+        self.posture_set, self.learning = False, None
+        self.readings.clear()
         self._forget()
         self._reset_area()
         self.refresh()
@@ -210,6 +230,10 @@ class SetupPage(Page):
             self.preview.show_image(None)
             self._mark("face", "off", "dim", "Face: checked once the camera is on")
             self._mark("phone", "off", "dim", "Phone: put it where it normally rests")
+            self._mark("posture", "off", "dim", "Posture: sit as usual and look at the screen")
+            self.readings.clear()
+            self._mark("second", "off", "dim", "Second screen: set it once the camera is on")
+            self.learning = None
         self._area_text()
 
     def _mark(self, key, kind, color, text) -> None:
@@ -234,6 +258,7 @@ class SetupPage(Page):
             self._mark("face", "on", "good", "Upper body found; face hidden")
         else:
             self._mark("face", "off", "danger", "No face found. Check the angle and the light.")
+        self._observe_posture(d)
         i = self.link.interpreter
         if self.calibrating is not None:
             self.calibrating.append(d)
@@ -247,6 +272,111 @@ class SetupPage(Page):
         self.preview.boxes = [(b, "Face", "good") for b, _ in d.faces] + [
             (b, f"Phone {s:.0%}" if i.is_active(b) else "Phone, ignored", "phone" if i.is_active(b) else "unresolved")
             for b, s in d.phones if s >= i.phone_confidence or not i.is_active(b)]
+
+    def _observe_posture(self, d) -> None:
+        self.readings.append(d.reading or FaceReading())      # an empty one means no face
+        if self.learning and len(self.readings) < self.readings.maxlen:
+            return
+        if self.learning == "second":
+            self.learning = None
+            self._second_learned()
+        elif self.learning:
+            self.learning = None
+            found = Baseline.learn(list(self.readings))
+            if found:
+                self.posture_set = True
+                self.link.interpreter.behavior.second = None     # it was measured from the old one
+                self.link.set_posture(found)
+                self.save_settings()
+                self._second_state()
+            else:
+                return self._mark("posture", "pause", "other", "Not steady enough. Face the screen, hold still and try again.")
+        watching = self.settings.watch_posture
+        b = d.behavior
+        if not watching:
+            self._mark("posture", "off", "dim", "Posture is not watched. You can change this in Preferences.")
+        elif self.posture_set and b and "side" in b.since:
+            self._mark("posture", "pause", "other", "Turned away from your screen" + "s" * self.settings.second_screen)
+        elif self.posture_set and b and ("down" in b.since or (b.down or 0) >= self.settings.down_angle):
+            self._mark("posture", "pause", "other", "Looking down" + (
+                ", allowed while using paper" if self.settings.accept_person else
+                f". In a session this would count after {self.settings.down_s:g} s."))
+        elif self.posture_set:
+            self._mark("posture", "on", "good", "Screen posture saved" + (
+                ". You are looking at the second screen." if b and b.at_second else ""))
+        elif self._keeps_saved():
+            self._mark("posture", "on", "good", "Using your saved posture. Set it again if a screen or the camera moved.")
+        elif self._steady():
+            self._mark("posture", "on", "good", "Posture is steady. It is saved when you start, or set it now.")
+        else:
+            self._mark("posture", "off", "dim", "Posture: look at the screen and hold still for a moment")
+
+    def _steady(self):
+        return Baseline.learn(list(self.readings))
+
+    def _posture(self) -> None:
+        if self.link.state == "on":
+            self.readings.clear()
+            self.learning = "main"
+            self._mark("posture", "pause", "accent", "Learning your posture. Keep looking at the screen for 3 s.")
+
+    def _show_second(self) -> None:
+        for w in self.second_row:
+            w.setVisible(self.settings.second_screen)
+        self._second_state()
+
+    def _second_state(self) -> None:
+        if self.link.state != "on":
+            return self._mark("second", "off", "dim", "Second screen: set it once the camera is on")
+        place = self.link.interpreter.behavior.second
+        if place is None:
+            return self._mark("second", "off", "dim", "Second screen: look at it, then press the button"
+                              if self.posture_set else "Second screen: set your posture for this one first")
+        down, side = place
+        words = [f"{abs(side):.0f}° to the side"] * (abs(side) >= 5) + [
+            f"{abs(down):.0f}° {'lower' if down > 0 else 'higher'}"] * (abs(down) >= 5)
+        self._mark("second", "on", "good", "Second screen saved, " + (
+            " and ".join(words) if words else "in almost the same direction as this one"))
+
+    def _screens(self, on: bool) -> None:
+        self.settings.second_screen = on
+        self.link.apply_settings()
+        self.save_settings()
+        self._show_second()
+
+    def _second(self) -> None:
+        if self.link.state != "on":
+            return
+        if not self.posture_set:          # both are measured in one sitting, so they fit together
+            return self._mark("second", "pause", "other", "First look at the screen with the camera and press Set screen posture.")
+        self.readings.clear()
+        self.learning = "second"
+        self._mark("second", "pause", "accent", "Learning. Keep looking at the second screen for 3 s.")
+
+    def _second_learned(self) -> None:
+        readings = list(self.readings)
+        place = self.link.interpreter.behavior.locate(readings)
+        if place:
+            self.link.set_second(place)
+            self.save_settings()
+            self._second_state()
+        elif sum(r.source == "none" for r in readings) > 3:
+            self._mark("second", "pause", "other", "The camera cannot see your face from there. "
+                       "Turn the laptop towards you a little and try again.")
+        else:
+            self._mark("second", "pause", "other", "Not steady enough. Look at the second screen and try again.")
+
+    def _keeps_saved(self) -> bool:
+        """With two screens, nobody knows which one is looked at when Start is pressed."""
+        return self.settings.second_screen and self.link.interpreter.behavior.baseline is not None
+
+    def settle_posture(self) -> None:
+        """Pressing Start means looking at the screen, so that posture will do."""
+        found = None if self.posture_set or self._keeps_saved() else self._steady()
+        if found:
+            self.link.set_posture(found)
+            self.save_settings()
+        self.readings.clear()
 
     def _calibrate(self) -> None:
         if self.link.state != "on" or self.calibrating is not None:
@@ -281,6 +411,7 @@ class SetupPage(Page):
 
     def _person(self, on: bool) -> None:
         self.settings.accept_person = self.link.interpreter.accept_person = on
+        self.link.apply_settings()
         self.save_settings()
 
 
@@ -373,45 +504,91 @@ class HistoryPage(Page):
         self.clear_button.setEnabled(bool(sessions))
 
 
-class PreferencesPage(Page):
+class PreferencesPage(QWidget):
     back = Signal()
+    diagnostics = Signal(bool)
     ROWS = [("away_s", "Pause after no face for", " s"), ("phone_s", "Pause after a phone is in view for", " s"),
             ("clear_s", "Resume after all clear for", " s"),
             ("samples_per_s", "Pictures analysed per second", ""),
             ("phone_confidence", "Phone detection confidence", "")]
+    HEAD = [("down_s", "Pause after looking down for", " s"), ("down_angle", "Looking down means at least", "°"),
+            ("side_s", "Pause after turning away for", " s"), ("side_angle", "Turned away means at least", "°")]
+    TALK = [("talk_s", "Pause after talking for", " s"), ("speech_sensitivity", "Sensitivity", "")]
 
     def __init__(self, settings, save_settings, folder):
         super().__init__()
-        self.settings = settings
+        self.settings, self.save_settings = settings, save_settings
+        outer = QVBoxLayout(self)
+        outer.setContentsMargins(0, 0, 0, 0)
+        scroll, page = QScrollArea(), Page()
+        scroll.setWidgetResizable(True)
+        scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        scroll.setWidget(page)
+        outer.addWidget(scroll)
+        self.box = page.box
         self.box.addLayout(row(label("Preferences", "title"), None, button("Back", self.back.emit, "link")))
+        self.fields, self.switches = {}, {}
+        self._section("Presence and phone", self.ROWS, note="A lower confidence catches more phones and makes "
+                      "more mistakes. Changes apply to the next session.")
+        self._section("Head posture", self.HEAD, (("watch_posture", "Notice when I look down"),
+                      ("watch_side", "Notice when I turn away")), "Angles are measured from your own screen posture. "
+                      "Looking down is ignored while you are using paper. If you work with a second screen, "
+                      "say so in the camera setup.")
+        self._section("Conversations (experimental)", self.TALK, (("watch_speech", "Notice speech-like mouth movement"),),
+                      "This looks at your lips only and uses no microphone. While you face the screen it waits "
+                      "2.5 times as long, because reading aloud looks the same. High sensitivity can mistake "
+                      "chewing for talking.")
         frame, box = card(margin=20)
-        form = QFormLayout()
-        form.setHorizontalSpacing(24); form.setVerticalSpacing(12)
-        self.fields = {}
-        for key, name, suffix in self.ROWS:
-            w = QDoubleSpinBox()
-            fine = key == "phone_confidence"
-            w.setDecimals(2 if fine else 0)
-            w.setSingleStep(0.05 if fine else 1)
-            w.setRange(*LIMITS[key])
-            w.setSuffix(suffix)
-            w.setFixedWidth(120)
-            w.setAccessibleName(name)
-            w.setValue(getattr(settings, key))
-            w.valueChanged.connect(lambda v, k=key: (setattr(settings, k, round(v, 2)), save_settings()))
-            form.addRow(label(name), w)
-            self.fields[key] = w
-        box.addLayout(form)
-        box.addWidget(label("A lower confidence catches more phones and makes more mistakes. "
-                            "Changes apply to the next session.", "dim", wrap=True))
-        box.addLayout(row(button("Restore defaults", self._defaults), None))
+        box.addWidget(label("Testing", "heading"))
+        self._switch(box, "diagnostics", "Show detection diagnostics (press D in the timer to toggle)")
         self.box.addWidget(frame)
+        self.box.addLayout(row(button("Restore defaults", self._defaults), None))
         where = label(f"Your history and preferences are stored only in:\n{folder}", "dim", wrap=True)
         where.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
         self.box.addWidget(where)
         self.box.addStretch(1)
 
+    def _section(self, title, rows, switches=(), note="") -> None:
+        frame, box = card(margin=20)
+        box.addWidget(label(title, "heading"))
+        for key, name in switches:
+            self._switch(box, key, name)
+        form = QFormLayout()
+        form.setHorizontalSpacing(24); form.setVerticalSpacing(10)
+        for key, name, suffix in rows:
+            w = QDoubleSpinBox()
+            fine = key in ("phone_confidence", "speech_sensitivity")
+            w.setDecimals(2 if fine else 0)
+            w.setSingleStep(0.05 if fine else 1)
+            w.setRange(*LIMITS[key])
+            w.setSuffix(suffix)
+            w.setFixedWidth(120)
+            w.setAccessibleName(f"{title}: {name}")
+            w.setValue(getattr(self.settings, key))
+            w.valueChanged.connect(lambda v, k=key: self._set(k, round(v, 2)))
+            form.addRow(label(name), w)
+            self.fields[key] = w
+        box.addLayout(form)
+        box.addWidget(label(note, "dim", wrap=True))
+        self.box.addWidget(frame)
+
+    def _switch(self, box, key, name) -> None:
+        w = QCheckBox(name)
+        w.setChecked(getattr(self.settings, key))
+        w.toggled.connect(lambda on, k=key: self._set(k, on))
+        box.addWidget(w)
+        self.switches[key] = w
+
+    def _set(self, key, value) -> None:
+        if getattr(self.settings, key) != value:
+            setattr(self.settings, key, value)
+            self.save_settings()
+            if key == "diagnostics":
+                self.diagnostics.emit(value)
+
     def _defaults(self) -> None:
         fresh = type(self.settings)()
         for key, w in self.fields.items():
             w.setValue(getattr(fresh, key))
+        for key, w in self.switches.items():
+            w.setChecked(getattr(fresh, key))

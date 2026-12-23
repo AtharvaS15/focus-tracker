@@ -2,19 +2,25 @@
 always labelled on screen, and stored in a temporary folder that is deleted on exit."""
 from __future__ import annotations
 
+import random
 from datetime import datetime, timedelta
 
 from PySide6.QtCore import QObject, QTimer, Qt, Signal
 from PySide6.QtGui import QColor, QFont, QImage, QPainter
 
 from .. import clock
+from ..behavior import FaceReading
 from ..cues import Detection
 from ..model import US, Interval, Session
 
 FACE = ((0.40, 0.16, 0.20, 0.34), 0.93)
 RESTING = ((0.08, 0.76, 0.12, 0.14), 0.62)
 HELD = ((0.60, 0.50, 0.11, 0.24), 0.71)
-SCRIPT = [(12, True, False), (14, True, True), (14, True, False), (18, False, False), (22, True, False)]
+# seconds, face, phone in hand, head down, head turned, talking
+SCRIPT = [(12, True, False, 0, 0, False), (14, True, True, 0, 0, False), (14, True, False, 0, 0, False),
+          (18, False, False, 0, 0, False), (14, True, False, 0, 0, False), (18, True, False, 32, 0, False),
+          (14, True, False, 0, 0, False), (20, True, False, 0, 20, True), (14, True, False, 0, 0, False)]
+TICKS_PER_SAMPLE = 4
 
 
 class SimulatedWorker(QObject):
@@ -28,9 +34,10 @@ class SimulatedWorker(QObject):
         super().__init__()
         self.interpreter, self.want_preview = interpreter, False
         self.timer = QTimer(self)
-        self.timer.setInterval(int(1000 / settings.samples_per_s))
+        self.timer.setInterval(int(1000 / settings.samples_per_s / TICKS_PER_SAMPLE))
         self.timer.timeout.connect(self._sample)
-        self.began = 0
+        self.began = self.ticks = 0
+        self.random = random.Random(1)
 
     def start(self):
         self.began = clock.now()
@@ -45,17 +52,25 @@ class SimulatedWorker(QObject):
 
     def _sample(self):
         t = (clock.now() - self.began) / US % sum(s[0] for s in SCRIPT)
-        for length, face, held in SCRIPT:
+        for length, face, held, down, side, talking in SCRIPT:
             if t < length:
                 break
             t -= length
-        d = Detection([FACE] if face else [], [RESTING] + ([HELD] if held else []))
+        jitter = self.random.uniform
+        lips = jitter(.01, .08) if talking else jitter(.009, .012)
+        reading = FaceReading(8 + down + jitter(-1, 1), side + jitter(-1, 1), .1, lips, lips * 4,
+                              ear=.3, nose=0) if face else None
+        d = Detection([FACE] if face else [], [RESTING] + ([HELD] if held else []), reading=reading)
+        self.interpreter.behave(clock.now(), d)
+        self.ticks += 1
+        if self.ticks % TICKS_PER_SAMPLE:
+            return
         if self.want_preview:
-            self.preview.emit(self._picture(face, held))
+            self.preview.emit(self._picture(face, held, down, side))
         self.observed.emit(clock.now(), *self.interpreter.read(d), d)
 
     @staticmethod
-    def _picture(face, held) -> QImage:
+    def _picture(face, held, down=0, side=0) -> QImage:
         img = QImage(640, 360, QImage.Format.Format_RGB32)
         img.fill(QColor("#3d4a5c"))
         p = QPainter(img)
@@ -64,7 +79,7 @@ class SimulatedWorker(QObject):
         p.setBrush(QColor("#6b4f3a")); p.drawRect(0, 260, 640, 100)
         if face:
             p.setBrush(QColor("#2c3440")); p.drawRoundedRect(220, 185, 200, 120, 40, 40)
-            p.setBrush(QColor("#d9b89c")); p.drawEllipse(262, 62, 116, 124)
+            p.setBrush(QColor("#d9b89c")); p.drawEllipse(262 + 2 * side, 62 + down, 116 - abs(side), 124 - down)
         p.setBrush(QColor("#111111"))
         for (x, y, w, h), _ in [RESTING] + ([HELD] if held else []):
             p.drawRoundedRect(int(x * 640), int(y * 360), int(w * 640), int(h * 360), 6, 6)

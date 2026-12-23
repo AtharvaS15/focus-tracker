@@ -7,12 +7,13 @@ from dataclasses import dataclass, field
 
 US = 1_000_000
 
-UNRESOLVED, STUDYING, PHONE, BREAK, AWAY, OTHER = (
-    "unresolved", "studying", "phone", "break", "away", "other")
+UNRESOLVED, STUDYING, PHONE, TALK, BREAK, AWAY, OTHER = (
+    "unresolved", "studying", "phone", "conversation", "break", "away", "other")
 
 LABELS = {
     STUDYING: "Still studying",
     PHONE: "Phone distraction",
+    TALK: "Conversation",
     BREAK: "Planned break",
     AWAY: "Away",
     OTHER: "Other",
@@ -22,6 +23,10 @@ LABELS = {
 CAUSES = {
     "phone": "phone in view",
     "away": "no face in view",
+    "down": "looking down",
+    "side": "turned away from the screen",
+    "talk": "possible conversation",
+    "speech": "speech-like mouth movement",
     "signal": "camera gave no usable picture",
     "off": "camera was turned off",
     "sleep": "Mac was asleep",

@@ -6,6 +6,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 MODELS = ROOT / "models"
 FACE_MODEL = MODELS / "blaze_face_short_range.tflite"
+LANDMARK_MODEL = MODELS / "face_landmarker.task"
 OBJECT_MODEL = MODELS / "efficientdet_lite0.tflite"
 
 

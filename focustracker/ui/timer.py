@@ -8,10 +8,19 @@ from PySide6.QtWidgets import (QCheckBox, QGridLayout, QLineEdit, QProgressBar, 
                                QWidget)
 
 from .. import mac
-from ..model import (AWAY, BREAK, OTHER, PHONE, STUDYING, US, fmt_clock, fmt_dur, fmt_pct)
+from ..model import (AWAY, BREAK, OTHER, PHONE, STUDYING, TALK, US, fmt_clock, fmt_dur, fmt_pct)
 from .widgets import Dot, button, card, hhmm, label, row
 
 PENDING_SHOWN = 3 * US
+PENDING = {"phone": "Phone in view", "away": "No face in view", "down": "Looking down",
+           "side": "Turned away", "talk": "Possible conversation", "speech": "Speech-like movement"}
+# One extra way out of a false alarm, depending on what caused it.
+FIXES = (({"phone"}, "resting", "That is my phone resting on the desk",
+          "Restores the time and ignores the phone in this place"),
+         ({"talk", "speech"}, "aloud", "I am reading aloud. Ignore it this session",
+          "Restores the time and ignores speech while you face the screen, until the session ends"),
+         ({"down", "side"}, "facing", "I am facing the screen now. Use this posture",
+          "Restores the time and takes your posture right now as the normal one"))
 
 
 class TimerWindow(QWidget):
@@ -22,6 +31,10 @@ class TimerWindow(QWidget):
     go_manual = Signal()
     labelled = Signal(str, str, object)       # interval id, label, note or None
     resting = Signal(str)
+    aloud = Signal(str)
+    facing = Signal(str)
+    second = Signal(str)
+    diagnose = Signal()
     pinned = Signal(bool)
 
     def __init__(self, simulated: bool = False):
@@ -102,7 +115,8 @@ class TimerWindow(QWidget):
         grid.setSpacing(6)
         self.chips = {}
         for i, (key, text) in enumerate(((STUDYING, "Still studying"), (PHONE, "Phone"), (BREAK, "Break"),
-                                         (AWAY, "Away"), (OTHER, "Other…"), ("later", "Review later"))):
+                                         (AWAY, "Away"), (OTHER, "Other…"), ("later", "Review later"),
+                                         (TALK, "Conversation"))):
             b = button(text, lambda k=key: self._chip(k), "chip")
             self.chips[key] = b
             grid.addWidget(b, i // 3, i % 3)
@@ -112,9 +126,13 @@ class TimerWindow(QWidget):
         self.note.setAccessibleName("Note for other interruption")
         self.note.returnPressed.connect(self._note_done)
         inner.addWidget(self.note)
-        self.rest = button("That is my phone resting on the desk", self._rest, "link",
-                           "Restores the time and ignores the phone in this place")
+        self.rest = button("", self._rest, "link")
+        self.fix = "resting"
         inner.addWidget(self.rest, 0, A.AlignLeft)
+        self.offer_second = lambda: False     # the app knows whether a second screen is set
+        self.screen = button("That is my second screen. Remember it", lambda: self.second.emit(self.subject), "link",
+                             "Restores the time and stops reporting that direction")
+        inner.addWidget(self.screen, 0, A.AlignLeft)
         self.more = label("", "dim")
         inner.addWidget(self.more)
         box.addWidget(self.prompt)
@@ -123,6 +141,7 @@ class TimerWindow(QWidget):
         self.trouble_text.setMaximumWidth(292)
         self.prompt_text.setMaximumWidth(292)
         QShortcut(QKeySequence(Qt.Key.Key_P), self, self.toggle.emit)
+        QShortcut(QKeySequence(Qt.Key.Key_D), self, self.diagnose.emit)
         self.on_close = None
 
     # ---- display ----
@@ -182,7 +201,7 @@ class TimerWindow(QWidget):
             text, look = "Focusing", ("on", "good")
             building = e.pending(now)
             if building and building[1] >= PENDING_SHOWN:
-                text = f"Focusing. {'Phone in view' if building[0] == 'phone' else 'No face in view'} for {building[1] // US} s"
+                text = f"Focusing. {PENDING[building[0]]} for {building[1] // US} s"
         self.dot.show_as(*look)
         if self.status.text() != text:
             self.status.setText(text)
@@ -231,7 +250,15 @@ class TimerWindow(QWidget):
         for key, chip in self.chips.items():
             chip.setCheckable(key == subject.label)
             chip.setChecked(key == subject.label)
-        self._show(self.rest, "phone" in subject.causes and subject.end is None)
+        self._show(self.chips[TALK], bool({"talk", "speech"} & set(subject.causes)))
+        fix = next((f for f in FIXES if f[0] & set(subject.causes)), None)
+        self._show(self.rest, fix is not None and subject.end is None)
+        if fix:
+            _, self.fix, text, hint = fix
+            self.rest.setText(text)
+            self.rest.setToolTip(hint)
+            self.rest.setAccessibleDescription(hint)
+        self._show(self.screen, "side" in subject.causes and subject.end is None and self.offer_second())
         others = len(live.to_review()) - (subject.label == "unresolved")
         self._show(self.more, others > 0)
         self.more.setText(f"{others} more to review at the end")
@@ -265,7 +292,7 @@ class TimerWindow(QWidget):
 
     def _rest(self) -> None:
         if self.subject:
-            self.resting.emit(self.subject)
+            getattr(self, self.fix).emit(self.subject)
 
     def _pin(self, on: bool) -> None:
         if self.windowHandle():

@@ -273,7 +273,7 @@ class Preview(QWidget):
         self.area = (0.0, 0.0, 1.0, 1.0)
         self.message = ""
         self._drag = None
-        self.setMinimumSize(400, 225)
+        self.setMinimumSize(400, 180)
         self.setAccessibleName("Camera preview")
 
     def show_image(self, image: QImage | None) -> None:

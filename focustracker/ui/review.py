@@ -175,7 +175,7 @@ class ReviewPage(QWidget):
         while self.legend.count():
             self.legend.takeAt(0).widget().deleteLater()
         shown = [("focus", m.focused - m.by_label.get("studying", 0))] + [
-            (k, m.by_label[k]) for k in ("studying", "phone", "break", "other", "away", "unresolved") if k in m.by_label]
+            (k, m.by_label[k]) for k in ("studying", "phone", "break", "other", "conversation", "away", "unresolved") if k in m.by_label]
         for i, (key, us) in enumerate(shown):
             holder = QWidget()
             line = row(Swatch(key), label(NAMES[key]), label(fmt_dur(us), "dim"), None, spacing=6)

@@ -6,6 +6,8 @@ import os
 import sys
 import time
 import zipfile
+from dataclasses import replace
+from math import atan2, degrees, hypot
 
 import cv2
 import numpy as np
@@ -13,6 +15,7 @@ from PySide6.QtCore import QThread, Signal
 from PySide6.QtGui import QImage
 
 from . import clock, paths
+from .behavior import FaceReading
 from .cues import Detection, Interpreter
 
 FACE_CONFIDENCE = 0.5
@@ -25,8 +28,8 @@ class CameraError(Exception):
 
 
 def check_models() -> None:
-    """Raise CameraError unless both models are present and know what a phone is."""
-    for p in (paths.FACE_MODEL, paths.OBJECT_MODEL):
+    """Raise CameraError unless the models are present and know what a phone is."""
+    for p in (paths.FACE_MODEL, paths.LANDMARK_MODEL, paths.OBJECT_MODEL):
         if not p.is_file():
             raise CameraError(f"The detection model {p.name} is missing. Run bash setup.sh.")
     try:
@@ -39,10 +42,16 @@ def check_models() -> None:
 
 
 class Detector:
-    """MediaPipe Tasks: BlazeFace (short range) and EfficientDet-Lite0, on the CPU."""
+    """MediaPipe Tasks on the CPU. Face Landmarker contains the same BlazeFace model
+    this app used by itself before, so it replaces it: one pass gives presence, head
+    angles and mouth shape. BlazeFace runs separately only where the mesh fails, as
+    its keypoints still work on a face that is turned or bowed too far.
+    EfficientDet-Lite0 looks for phones and people."""
 
     def __init__(self):
         check_models()
+        self.want_confidence = False      # diagnostics: also run BlazeFace for its score
+        self._stamp = 0
         try:
             # MediaPipe would also load a microphone library for its audio tasks, which
             # this app does not use. None makes that import fail, which MediaPipe allows.
@@ -54,6 +63,10 @@ class Detector:
             def base(path):
                 return BaseOptions(model_asset_buffer=path.read_bytes(),
                                    delegate=BaseOptions.Delegate.CPU)
+            self._mesh = vision.FaceLandmarker.create_from_options(vision.FaceLandmarkerOptions(
+                base_options=base(paths.LANDMARK_MODEL), running_mode=vision.RunningMode.VIDEO,
+                num_faces=1, min_face_detection_confidence=FACE_CONFIDENCE,
+                output_face_blendshapes=True, output_facial_transformation_matrixes=True))
             self._face = vision.FaceDetector.create_from_options(vision.FaceDetectorOptions(
                 base_options=base(paths.FACE_MODEL), min_detection_confidence=FACE_CONFIDENCE))
             self._objects = vision.ObjectDetector.create_from_options(vision.ObjectDetectorOptions(
@@ -64,23 +77,78 @@ class Detector:
         except Exception as e:
             raise CameraError(f"The detectors could not start: {e}") from e
 
-    def detect(self, bgr: np.ndarray) -> Detection:
+    def detect(self, bgr: np.ndarray, objects: bool = True) -> Detection:
+        """Analyse one frame. `objects=False` skips the costly phone and person model."""
         h, w = bgr.shape[:2]
         image = self._mp.Image(image_format=self._mp.ImageFormat.SRGB,
                                data=cv2.cvtColor(bgr, cv2.COLOR_BGR2RGB))
-
-        def item(d):
-            b = d.bounding_box
-            return ((b.origin_x / w, b.origin_y / h, b.width / w, b.height / h),
-                    d.categories[0].score)
-        out = Detection(faces=[item(d) for d in self._face.detect(image).detections])
-        for d in self._objects.detect(image).detections:
-            (out.phones if d.categories[0].category_name == PHONE_LABEL else out.persons).append(item(d))
+        out = Detection()
+        began = time.perf_counter()
+        # Tracking mode needs strictly increasing milliseconds.
+        self._stamp = max(self._stamp + 1, time.monotonic_ns() // 1_000_000)
+        mesh = self._mesh.detect_for_video(image, self._stamp)
+        if mesh.face_landmarks:
+            box, out.reading = read_mesh(mesh, w / h)
+            out.faces = [(box, None)]
+        if not out.faces or self.want_confidence:
+            found = self._face.detect(image).detections
+            if found:
+                best = max(found, key=lambda d: d.bounding_box.width * d.bounding_box.height)
+                out.face_confidence = best.categories[0].score
+                points = read_keypoints(best.keypoints, w / h)
+                if out.faces:             # calibration learns both scales side by side
+                    out.reading = replace(out.reading, ear=points.ear, nose=points.nose)
+                else:
+                    out.faces = [_boxed(d, w, h) for d in found]
+                    out.reading = points
+        out.ms["face"] = (time.perf_counter() - began) * 1000
+        if objects:
+            began = time.perf_counter()
+            for d in self._objects.detect(image).detections:
+                (out.phones if d.categories[0].category_name == PHONE_LABEL else out.persons).append(_boxed(d, w, h))
+            out.ms["objects"] = (time.perf_counter() - began) * 1000
         return out
 
     def close(self) -> None:
+        self._mesh.close()
         self._face.close()
         self._objects.close()
+
+
+def _boxed(d, w: int, h: int):
+    b = d.bounding_box
+    return (b.origin_x / w, b.origin_y / h, b.width / w, b.height / h), d.categories[0].score
+
+
+def read_mesh(result, aspect: float):
+    """Box and FaceReading from one Face Landmarker result. The landmarks go no further."""
+    points = result.face_landmarks[0]
+    xs, ys = [p.x for p in points], [p.y for p in points]
+    box = (min(xs), min(ys), max(xs) - min(xs), max(ys) - min(ys))
+
+    def apart(a: int, b: int) -> float:
+        return hypot((points[a].x - points[b].x) * aspect, points[a].y - points[b].y)
+    # The matrix turns the model face, which looks along +z at the camera, with y up.
+    x, y, z = result.facial_transformation_matrixes[0][:3, 2]
+    shape = {c.category_name: c.score for c in result.face_blendshapes[0]}
+    return box, FaceReading(
+        pitch=degrees(atan2(-y, hypot(x, z))), yaw=degrees(atan2(x, z)),
+        eyes=(shape["eyeLookDownLeft"] + shape["eyeLookDownRight"]) / 2,
+        gap=apart(13, 14) / max(1e-6, apart(10, 152)),       # inner lips / forehead to chin
+        jaw=shape["jawOpen"], pucker=shape["mouthPucker"])
+
+
+def read_keypoints(points, aspect: float) -> FaceReading:
+    """Coarse tilt and turn from BlazeFace's eyes, nose and ears."""
+    right, left, nose, _mouth, right_ear, left_ear = [np.array([p.x * aspect, p.y]) for p in points]
+    across = left - right
+    eyes = float(np.linalg.norm(across)) or 1e-6
+    along = across / eyes
+    down = np.array([-along[1], along[0]])
+    ears = (right_ear + left_ear) / 2
+    width = float(np.linalg.norm(left_ear - right_ear)) or 1e-6
+    return FaceReading(ear=float((ears - (right + left) / 2) @ down) / eyes,
+                       nose=float((nose - ears) @ along) / width)
 
 
 def open_webcam(index: int):
@@ -97,7 +165,13 @@ def open_webcam(index: int):
 
 class CameraWorker(QThread):
     """Reads frames continuously, keeps only the newest and analyses a few a second.
-    Every observation carries the time its frame arrived, not a frame number."""
+    Every observation carries the time its frame arrived, not a frame number.
+
+    Three rates save work. Observations go out at the configured rate. The face is
+    analysed faster only while the mouth moves, since telling speech from chewing needs
+    about ten samples a second. The object model, by far the most expensive, runs on
+    every other observation until something like a phone appears, other than one
+    known to be resting on the desk."""
 
     observed = Signal(object, bool, bool, object)   # clock microseconds, face, phone, Detection
     preview = Signal(QImage)
@@ -107,6 +181,8 @@ class CameraWorker(QThread):
 
     RETRY_S = 3.0
     STALL_S = 3.0
+    FAST_HZ = 12
+    PHONE_ALERT_S = 5.0
 
     def __init__(self, interpreter: Interpreter, samples_per_s: float, open_capture,
                  detector_factory=Detector, parent=None):
@@ -114,6 +190,7 @@ class CameraWorker(QThread):
         self.interpreter = interpreter
         self.period = 1 / samples_per_s
         self.want_preview = False
+        self.want_diagnostics = False
         self._open_capture = open_capture
         self._detector_factory = detector_factory
         self._stop = False
@@ -158,7 +235,9 @@ class CameraWorker(QThread):
                 return "The camera could not be opened."
             announced = False
             last_good = time.monotonic()
-            next_sample = next_preview = 0.0
+            next_sample = next_preview = next_quick = 0.0
+            adaptive = hasattr(detector, "want_confidence")
+            objects_seen, alert_until, skipped, fast = None, 0.0, False, False
             fingerprint = None
             while not self._stop:
                 grabbed = cap.grab()
@@ -170,7 +249,8 @@ class CameraWorker(QThread):
                     continue
                 sample = now >= next_sample
                 show = self.want_preview and now >= next_preview
-                if not (sample or show):
+                quick = fast and now >= next_quick and not sample
+                if not (sample or show or quick):
                     self.msleep(2)
                     continue
                 ok, frame = cap.retrieve()
@@ -182,6 +262,11 @@ class CameraWorker(QThread):
                 if show:
                     next_preview = now + 0.08
                     self._show(frame)
+                if quick:
+                    next_quick = now + 1 / self.FAST_HZ
+                    extra = detector.detect(frame, objects=False)
+                    extra.persons = objects_seen.persons if objects_seen else []
+                    fast = self.interpreter.behave(stamp, extra).fast
                 if sample:
                     next_sample = now + self.period
                     tiny = frame[::16, ::16].copy()
@@ -194,7 +279,21 @@ class CameraWorker(QThread):
                                     "The camera picture is frozen.")
                         continue
                     last_good = now
-                    found = detector.detect(frame)
+                    if adaptive:
+                        detector.want_confidence = self.want_diagnostics or self.want_preview
+                        look = objects_seen is None or skipped or now < alert_until
+                        found = detector.detect(frame, objects=look)
+                        skipped = not look
+                        if look:
+                            objects_seen = found
+                            if any(self.interpreter.is_active(box) for box, _ in found.phones):
+                                alert_until = now + self.PHONE_ALERT_S
+                        else:
+                            found.phones, found.persons = objects_seen.phones, objects_seen.persons
+                    else:
+                        found = detector.detect(frame)
+                    fast = self.interpreter.behave(stamp, found).fast and adaptive
+                    next_quick = now + 1 / self.FAST_HZ
                     face, phone = self.interpreter.read(found)
                     if not announced:
                         announced = True

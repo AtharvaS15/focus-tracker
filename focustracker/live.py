@@ -3,6 +3,7 @@ tests drive it with fake clocks."""
 from __future__ import annotations
 
 import sqlite3
+from collections import deque
 
 from . import clock
 from .accounting import Summary, summarize
@@ -35,6 +36,7 @@ class LiveSession:
         self.engine = Engine(settings.thresholds(), camera=session.mode == "camera" if camera is None else camera,
                              start=offset, intervals=intervals)
         self.filler = GapFiller()
+        self._extras: deque = deque()  # behavioural cues of the samples the filler holds
         self._saved_revision = -1
         self._saved_at = offset
         self.save_error = ""          # why the latest save failed; "" when all is saved
@@ -69,38 +71,50 @@ class LiveSession:
         return self.engine.t if self.engine.finished else self.clocks.now() - self._base
 
     # ---- inputs ----
-    def observe(self, clock_us: int, face: bool, phone: bool) -> None:
-        for sample in self.filler.push(clock_us - self._base, face, phone):
-            self.engine.observe(*sample)
+    def observe(self, clock_us: int, face: bool, phone: bool, behavior=None) -> None:
+        self._account_for_sleep()
+        def mine(times): return {c: t - self._base for c, t in times.items()}
+        self._extras.append((mine(behavior.since), mine(behavior.ended)) if behavior else ({}, {}))
+        self._deliver(self.filler.push(clock_us - self._base, face, phone))
         self._persist()
 
-    def tick(self) -> None:
+    def _deliver(self, samples) -> None:
+        for sample in samples:                # the filler releases in order, one for one
+            self.engine.observe(*sample, *self._extras.popleft())
+
+    def _account_for_sleep(self) -> None:
+        """Runs before anything else moves the engine's clock."""
         clock_now, awake = self.clocks.now(), self.clocks.awake()
         before, awake_before = self._last_tick
         self._last_tick = (clock_now, awake)
         asleep = (clock_now - before) - (awake - awake_before)
         if asleep >= SLEEP_MIN:
-            self._flush()
+            self._flush(assume_present=False)
             self.engine.slept(before - self._base, clock_now - self._base)
+
+    def tick(self) -> None:
+        self._account_for_sleep()
         self.engine.tick(self.now())
         self._persist()
 
     def signal_lost(self) -> None:
-        self._flush()
+        self._account_for_sleep()
+        self._flush(assume_present=False)
         self.engine.signal_lost(self.now())
         self._persist()
 
-    def _flush(self) -> None:
-        for sample in self.filler.flush():
-            self.engine.observe(*sample)
+    def _flush(self, assume_present: bool = True) -> None:
+        self._deliver(self.filler.flush(assume_present))
 
     def act(self, name: str, *args) -> None:
         """pause, resume, still_studying, camera_on or camera_off, at this instant."""
+        self._account_for_sleep()
         self._flush()
         getattr(self.engine, name)(self.now(), *args)
         self._persist()
 
     def label(self, interval_id: str, label: str, note: str | None = None) -> None:
+        self._account_for_sleep()
         self.engine.label(interval_id, label, note, self.now())
         self._persist()
 
@@ -108,8 +122,9 @@ class LiveSession:
         """End the session, then save it. If saving fails the error is raised, the
         session stays finished in memory, and calling this again retries the save."""
         if not self.engine.finished:
-            self.tick()                       # notices sleep that ended just now
-            self._flush()
+            self._account_for_sleep()
+            self._flush(assume_present=False)
+            self.engine.tick(self.now())
             self.engine.finish(self.now())
             self.session.elapsed = self.engine.t
             self.session.status = "done"

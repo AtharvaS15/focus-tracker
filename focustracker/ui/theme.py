@@ -13,13 +13,13 @@ LIGHT = dict(plane="#f6f6f7", surface="#ffffff", ink="#191919", dim="#5f5f63", l
              warn_bg="#fdf3dc", danger="#b3261e", good="#0a7d1c",
              focus="#257de0", studying="#84b9f3", phone="#f47230", away="#6a4ce2",
              other="#f2a600", unresolved="#8b8b90")
-LIGHT["break"] = "#00b894"
+LIGHT["break"], LIGHT["conversation"] = "#00b894", "#ee7fac"
 DARK = dict(plane="#121213", surface="#1c1c1e", ink="#efefef", dim="#a6a6ab", line="#343437",
             axis="#474747", accent="#6aabf1", accent_ink="#0b1420", soft="#1d2c3f", hover="#2a2a2d",
             warn_bg="#3a2f16", danger="#ff8a80", good="#53c556",
             focus="#338ced", studying="#1f5c9e", phone="#e76624", away="#9887ef",
             other="#d28e05", unresolved="#8b8b90")
-DARK["break"] = "#00a888"
+DARK["break"], DARK["conversation"] = "#00a888", "#e24d8b"
 
 ASSETS = (Path(__file__).parent / "assets").as_posix()
 _current = LIGHT

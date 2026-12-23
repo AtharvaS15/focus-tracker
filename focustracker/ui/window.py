@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import sqlite3
+from math import dist
 from pathlib import Path
 
 from PySide6.QtCore import QEvent, QObject, QStandardPaths, QTimer
@@ -10,12 +11,14 @@ from PySide6.QtWidgets import (QApplication, QFileDialog, QMainWindow, QMessageB
 
 from .. import clock, mac
 from ..accounting import weighted
+from ..behavior import Baseline
 from ..cues import find_resting
 from ..live import CannotContinue, LiveSession, can_continue
 from ..model import STUDYING, US
 from ..settings import Settings
 from ..store import Store
 from .camera import CameraLink
+from .diagnostics import DiagnosticsWindow
 from .pages import HistoryPage, PreferencesPage, SetupPage, StartPage
 from .review import ReviewPage
 from .timer import TimerWindow
@@ -67,6 +70,9 @@ class FocusApp(QObject):
             self.stack.addWidget(page)
         self.timer = TimerWindow(self.link.simulated)
         self.timer.on_close = self._timer_closed
+        self.diagnostics = DiagnosticsWindow(self.settings, self.link)
+        self.diagnostics.closed.connect(lambda: self.preferences.switches["diagnostics"].setChecked(False))
+        self.preferences.diagnostics.connect(self._diagnostics_changed)
 
         self.start.begin.connect(self.begin)
         self.start.history.connect(self.show_history)
@@ -93,11 +99,17 @@ class FocusApp(QObject):
         t.go_manual.connect(self.go_manual)
         t.labelled.connect(self.label_interval)
         t.resting.connect(self.phone_is_resting)
+        t.aloud.connect(self.reading_aloud)
+        t.facing.connect(self.facing_screen)
+        t.second.connect(self.second_screen)
+        t.offer_second = lambda: self.link.interpreter.behavior.second is None
+        t.diagnose.connect(lambda: self.preferences.switches["diagnostics"].toggle())
         t.pinned.connect(self._pinned)
         self.link.observed.connect(self._observed)
         self.link.trouble.connect(self._trouble)
         self.link.changed.connect(self._refresh)
         self.link.changed.connect(self._camera_stuck)
+        self.link.changed.connect(self._diagnostics_changed)
         self.pulse = QTimer(self)
         self.pulse.setInterval(250)
         self.pulse.timeout.connect(self._tick)
@@ -158,6 +170,9 @@ class FocusApp(QObject):
             return
         if mode == "manual":
             self.link.stop()
+        else:
+            self.setup.settle_posture()
+        self.link.interpreter.behavior.ignore_facing_speech = False
         self.link.set_preview(False)
         self._run(lambda: LiveSession.begin(self.store, self.settings, *self.plan, mode))
 
@@ -252,10 +267,56 @@ class FocusApp(QObject):
         self.timer.dismissed.add(interval_id)
         self.label_interval(interval_id, STUDYING, None)
 
+    def reading_aloud(self, interval_id: str) -> None:
+        self.link.interpreter.behavior.ignore_facing_speech = True
+        self.timer.dismissed.add(interval_id)
+        self.label_interval(interval_id, STUDYING, None)
+
+    def facing_screen(self, interval_id: str) -> None:
+        behavior = self.link.interpreter.behavior
+        place = behavior.locate(self._recent_readings())
+        if place and self.settings.second_screen and behavior.second and dist(place, behavior.second) < dist(place, (0, 0)):
+            self.link.set_second(place)       # it was the second screen that moved
+            self.save_settings()
+        else:
+            self._learn_posture(6)
+        self.timer.dismissed.add(interval_id)
+        self.label_interval(interval_id, STUDYING, None)
+
+    def second_screen(self, interval_id: str) -> None:
+        """Without a clear view of the face the direction stays unknown, and then turning
+        away is not reported at all rather than reported wrongly."""
+        self.settings.second_screen = True
+        self.link.apply_settings()
+        place = self.link.interpreter.behavior.locate(self._recent_readings())
+        if place:
+            self.link.set_second(place)
+        self.save_settings()
+        self.timer.dismissed.add(interval_id)
+        self.label_interval(interval_id, STUDYING, None)
+
+    def _recent_readings(self, samples: int = 6) -> list:
+        return [d.reading for d in self.recent_detections[-samples:] if d.reading]
+
+    def _learn_posture(self, samples: int) -> None:
+        recent = self._recent_readings(samples)
+        posture = Baseline.learn(recent, self.link.interpreter.behavior.baseline) if len(recent) >= 6 else None
+        if posture:
+            self.link.set_posture(posture)
+            self.save_settings()
+
     def _observed(self, stamp, face, phone, detection) -> None:
         if self.live:
             self.recent_detections = self.recent_detections[-29:] + [detection]
-            self.live.observe(stamp, face, phone)
+            if self.settings.watch_posture and self.link.interpreter.behavior.baseline is None:
+                self._learn_posture(9)        # Start was pressed before a steady look at the screen
+            self.live.observe(stamp, face, phone, detection.behavior)
+        if self.settings.diagnostics:
+            self.diagnostics.show_sample(stamp, face, phone, detection, self.live)
+
+    def _diagnostics_changed(self, *_) -> None:
+        self.link.apply_settings()
+        self.diagnostics.setVisible(self.settings.diagnostics and self.link.state in ("starting", "on", "lost"))
 
     def _trouble(self, _message: str) -> None:
         if self.live and self.live.engine.camera:
@@ -332,6 +393,7 @@ class FocusApp(QObject):
             self.finish()                     # stops the camera before it saves
         finally:
             self.link.stop()
+            self.diagnostics.hide()
             self.pulse.stop()
             self.store.close()
             self.link.wait_released(EXIT_WAIT_S)

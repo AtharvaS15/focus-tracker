@@ -1,12 +1,13 @@
 """The timing engine. It knows nothing about pixels, Qt, clocks or storage.
 
-It receives timestamped observations ("face present?", "active phone?") and user
-actions, and maintains non-overlapping interruption intervals.
+It receives timestamped observations ("face present?", "active phone?", and named
+behavioural cues such as "down") and user actions, and maintains non-overlapping interruption intervals.
 
 An observation holds until the next one (sample-and-hold), as long as the two are
 no further apart than ``max_gap``. Decisions are therefore made at exact instants
 (cue onset + threshold) whatever the sampling rate. ``max_gap=None`` asserts
-continuous healthy sampling, which is what replay uses.
+continuous healthy sampling, which is what replay uses. A cue or a clear spell is
+trusted only up to ``trust`` after the last observation: silence confirms nothing.
 
 Rules
 * A cue that lasts its threshold (inclusive) opens an interruption at its onset.
@@ -25,11 +26,15 @@ Rules
 from __future__ import annotations
 
 from collections import deque
+from collections.abc import Mapping
 from dataclasses import dataclass
 
 from .model import BREAK, STUDYING, UNRESOLVED, US, Interval
 
 EVIDENCE_LIMIT = 200
+BEHAVIOURS = {"down": "looking down", "side": "turned away", "talk": "possible conversation",
+              "speech": "speech-like movement"}
+CUES = ("away", "phone", *BEHAVIOURS)
 
 
 @dataclass(frozen=True)
@@ -38,6 +43,11 @@ class Thresholds:
     phone: int = 10 * US
     clear: int = 5 * US
     max_gap: int | None = 5 * US
+    trust: int = 3 * US // 2          # longer than the slowest sampling period, one second
+    down: int = 12 * US
+    side: int = 20 * US
+    talk: int = 12 * US               # speech-like activity while turned away from the screen
+    speech: int = 30 * US             # the same while facing the screen, which is weaker evidence
 
 
 class Engine:
@@ -52,7 +62,9 @@ class Engine:
         self.floor = start            # no new interruption may start before this
         self.last_obs = start
         self.lost = False
-        self.onset: dict[str, int | None] = {"away": None, "phone": None}
+        self.earliest = start         # no cue may count from before this
+        self.quiet = start            # when the most recent cue ended
+        self.onset: dict[str, int | None] = dict.fromkeys(CUES)
         self.suppressed: set[str] = set()
         self.clear_since: int | None = None
         self.revision = 0             # bumped whenever intervals change
@@ -61,21 +73,33 @@ class Engine:
         self._state: str | None = None
 
     # ---- observations -------------------------------------------------------
-    def observe(self, t: int, face: bool, phone: bool) -> None:
+    def observe(self, t: int, face: bool, phone: bool, since: Mapping[str, int] = {},
+                ended: Mapping[str, int] = {}) -> None:
+        """`since` holds the behavioural cues active now and when each began; `ended`
+        tells when recent ones really stopped, as smoothing reports both late."""
         if not self.camera or self.finished or t < self.t:
             return
         self._advance(t)
+        if self.lost or self.last_obs < self.earliest:
+            self.quiet = self.earliest = t    # nothing carries over an outage
         self.t = self.last_obs = t
         self.lost = False
         self.suppressed.discard("signal")
-        for cue, active in (("away", not face), ("phone", phone)):
-            if not active:
+        now = {c: s for c, s in since.items() if c in BEHAVIOURS}
+        if not face:
+            now["away"] = t
+        if phone:
+            now["phone"] = t
+        for cue, began in self.onset.items():
+            if cue in now:
+                if began is None:
+                    self.onset[cue] = min(t, max(now[cue], self.earliest))
+            elif began is not None:
                 self.onset[cue] = None
                 self.suppressed.discard(cue)
-            elif self.onset[cue] is None:
-                self.onset[cue] = t
-        self._note(t, {(1, 0): "clear", (1, 1): "phone", (0, 0): "away",
-                       (0, 1): "away + phone"}[(int(face), int(phone))])
+                self.quiet = max(self.quiet, min(t, max(began, ended.get(cue, t))))
+        self._note(t, " + ".join([c for c in ("away", "phone") if c in now]
+                                 + [BEHAVIOURS[c] for c in BEHAVIOURS if c in now]) or "clear")
         self._recompute_clear(t)
         self._evaluate(t)
 
@@ -87,12 +111,10 @@ class Engine:
             self._lose(max(self.last_obs, self.floor), "signal")
 
     def signal_lost(self, t: int) -> None:
-        """The camera reported a failure at t."""
+        """The camera reported a failure at t. What was seen ends at the last
+        observation; the delay before the report confirms nothing."""
         if self.camera and not self.finished and not self.lost:
-            t = max(t, self.t)
-            self._advance(t)
-            if not self.lost:
-                self._lose(max(self.last_obs, self.floor), "signal")
+            self._lose(max(self.last_obs, self.floor), "signal")
 
     def slept(self, t0: int, t1: int) -> None:
         """The Mac was asleep between t0 and t1."""
@@ -136,6 +158,7 @@ class Engine:
         causes = self.open.causes
         if self.latched:
             self._close(t)
+            self.earliest = t
             for cue, since in self.onset.items():   # a cue must qualify afresh
                 if since is not None:
                     self.onset[cue] = max(since, t)
@@ -180,7 +203,7 @@ class Engine:
         t = self._act(t)
         self.camera = True
         self.lost = False
-        self.last_obs = t
+        self.last_obs = self.earliest = self.quiet = t
         self._reset_cues()
 
     def camera_off(self, t: int) -> None:
@@ -220,6 +243,11 @@ class Engine:
                  if s is not None and c not in self.suppressed]
         return (max(found)[1], max(found)[0]) if found else None
 
+    def progress(self, t: int) -> list[tuple[str, int, int, bool]]:
+        """Every active cue: (name, how long, limit, silenced by the user)."""
+        return [(c, t - s, getattr(self.cfg, c), c in self.suppressed)
+                for c, s in self.onset.items() if s is not None]
+
     # ---- internals ----------------------------------------------------------
     def _act(self, t: int) -> int:
         t = max(t, self.t)
@@ -234,7 +262,7 @@ class Engine:
         if self.cfg.max_gap is not None and t - self.last_obs > self.cfg.max_gap:
             self._lose(max(self.last_obs, self.floor), "signal")
         else:
-            self._evaluate(t)
+            self._evaluate(t if self.cfg.max_gap is None else min(t, self.last_obs + self.cfg.trust))
 
     def _evaluate(self, t: int) -> None:
         if self.latched:
@@ -281,7 +309,7 @@ class Engine:
             self.revision += 1
 
     def _reset_cues(self, keep_signal: bool = False) -> None:
-        self.onset = {"away": None, "phone": None}
+        self.onset = dict.fromkeys(CUES)
         self.suppressed &= {"signal"} if keep_signal else set()
         self.clear_since = None
         self._state = None
@@ -294,7 +322,7 @@ class Engine:
         if busy or self.lost or not self.camera:
             self.clear_since = None
         elif self.clear_since is None:
-            self.clear_since = t
+            self.clear_since = max(self.floor, min(t, self.quiet))
 
     def _open(self, start: int, cause: str) -> None:
         self.open = Interval(start, causes=[cause],

@@ -4,7 +4,7 @@ from __future__ import annotations
 from collections import defaultdict
 from dataclasses import dataclass, field
 
-from .model import (AWAY, BREAK, OTHER, PHONE, STUDYING, UNRESOLVED, US, Interval,
+from .model import (AWAY, BREAK, OTHER, PHONE, STUDYING, TALK, UNRESOLVED, US, Interval,
                     fmt_dur, fmt_pct)
 
 
@@ -98,8 +98,8 @@ def summarize(elapsed: int, intervals: list[Interval]) -> Summary:
         s.to_review += first and label == UNRESOLVED
         s.breaks += first and label == BREAK
         s.interruptions += first and label not in (BREAK, STUDYING)
-        if label in (PHONE, OTHER):
-            name = "Phone" if label == PHONE else (iv.note.strip() or "Other")
+        if label in (PHONE, TALK, OTHER):
+            name = {PHONE: "Phone", TALK: "Conversation"}.get(label) or iv.note.strip() or "Other"
             key = name.casefold()
             name, t, n = found.get(key, (name, 0, 0))
             found[key] = (name, t + size, n + first)

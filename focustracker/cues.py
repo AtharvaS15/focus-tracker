@@ -5,6 +5,7 @@ from collections import deque
 from dataclasses import dataclass, field
 from statistics import median
 
+from .behavior import Behavior, BehaviorAnalyzer, FaceReading
 from .model import US
 
 Box = tuple[float, float, float, float]          # x, y, width, height as fractions of the frame
@@ -13,9 +14,13 @@ Box = tuple[float, float, float, float]          # x, y, width, height as fracti
 @dataclass
 class Detection:
     """What the models reported for one frame."""
-    faces: list[tuple[Box, float]] = field(default_factory=list)
+    faces: list[tuple[Box, float | None]] = field(default_factory=list)   # the mesh gives no score
     phones: list[tuple[Box, float]] = field(default_factory=list)
     persons: list[tuple[Box, float]] = field(default_factory=list)
+    reading: FaceReading | None = None    # angles and mouth of the largest face
+    behavior: Behavior | None = None      # filled in by Interpreter.behave
+    face_confidence: float | None = None  # only when BlazeFace ran by itself
+    ms: dict[str, float] = field(default_factory=dict)    # measured model time
 
 
 def _iou(a: Box, b: Box) -> float:
@@ -46,9 +51,16 @@ class Interpreter:
         self.area: Box = (0.0, 0.0, 1.0, 1.0)
         self.resting: list[Box] = []
         self._phone_was_active = False
+        self.behavior = BehaviorAnalyzer()
+
+    def behave(self, clock_us: int, d: Detection) -> Behavior:
+        """Posture and speech for this frame. Call it before `read`."""
+        d.behavior = self.behavior.update(clock_us, d.reading, any(c >= 0.4 for _, c in d.persons))
+        return d.behavior
 
     def read(self, d: Detection) -> tuple[bool, bool]:
-        face = bool(d.faces) or (self.accept_person and any(c >= 0.5 for _, c in d.persons))
+        face = (bool(d.faces) or (self.accept_person and any(c >= 0.5 for _, c in d.persons))
+                or bool(d.behavior and d.behavior.present))
         # Once a phone is seen, slightly lower scores keep it seen.
         floor = self.phone_confidence - (0.1 if self._phone_was_active else 0)
         phone = any(c >= floor and self.is_active(box) for box, c in d.phones)
@@ -90,17 +102,18 @@ class GapFiller:
 
     def push(self, t: int, face: bool, phone: bool) -> list[tuple[int, bool, bool]]:
         self.waiting.append((t, face, phone))
-        return self._release(False)
+        return self._release(None)
 
-    def flush(self) -> list[tuple[int, bool, bool]]:
-        """Release everything now, because the user acted or the camera stopped."""
-        return self._release(True)
+    def flush(self, assume_present: bool = True) -> list[tuple[int, bool, bool]]:
+        """Release everything now. When the user acts, a trailing dropout is taken as a
+        blink; when the camera stops or the session ends, nothing is filled in."""
+        return self._release(assume_present)
 
-    def _release(self, everything: bool) -> list[tuple[int, bool, bool]]:
+    def _release(self, undecided: bool | None) -> list[tuple[int, bool, bool]]:
         out = []
         while self.waiting:
             t, *raw = self.waiting[0]
-            decided = [self._decide(c, raw[c], everything) for c in (0, 1)]
+            decided = [self._decide(c, raw[c], undecided) for c in (0, 1)]
             if None in decided:
                 break
             self.waiting.popleft()
@@ -110,7 +123,7 @@ class GapFiller:
             out.append((t, *decided))
         return out
 
-    def _decide(self, c: int, on: bool, everything: bool) -> bool | None:
+    def _decide(self, c: int, on: bool, undecided: bool | None) -> bool | None:
         if on:
             return True
         last = self.last_on[c]
@@ -121,4 +134,4 @@ class GapFiller:
             return back - last <= self.fill
         if self.waiting[-1][0] - last > self.fill:
             return False
-        return True if everything else None     # flushed early: too short to call it gone
+        return undecided

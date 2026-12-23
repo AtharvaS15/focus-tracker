@@ -7,6 +7,7 @@ from PySide6.QtCore import QObject, QTimer, Signal
 from PySide6.QtGui import QImage
 
 from .. import mac
+from ..behavior import Baseline, second_from
 from ..cues import Interpreter
 from ..settings import Settings
 
@@ -37,6 +38,7 @@ class CameraLink(QObject):
         self.worker = None
         self.state = "off"                # off | asking | starting | on | lost | closing | failed
         self.message = ""
+        self.camera_id = ""               # which camera the posture baseline belongs to
         self._leaving: list = []          # stopped workers that still hold the camera
         self._closing_since = 0.0
         self._start_when_released = False
@@ -74,11 +76,21 @@ class CameraLink(QObject):
     def _launch(self) -> None:
         self.interpreter.phone_confidence = self.settings.phone_confidence
         self.interpreter.accept_person = self.settings.accept_person
+        self.apply_settings()
+        found = [] if self.simulated else mac.cameras()
+        camera = found[mac.default_camera(found, self.settings.camera_uid)].uid if found else ""
+        if camera != self.camera_id or self.interpreter.behavior.baseline is None:
+            self.camera_id = camera
+            saved = self.settings.posture
+            known = Baseline.from_dict(saved) if saved.get("camera") == camera else None
+            self.interpreter.behavior.second = second_from(saved.get("second")) if known else None
+            self.interpreter.behavior.baseline = known
         try:
             self.worker = w = self._make_worker(self.interpreter, self.settings)
         except Exception as e:
             return self._fail(f"The camera component could not load: {e}")
         w.want_preview = self._want_preview
+        w.want_diagnostics = self.settings.diagnostics
         w.observed.connect(self._on_observed)
         w.preview.connect(self._on_preview)
         w.ready.connect(self._on_ready)
@@ -147,6 +159,26 @@ class CameraLink(QObject):
         for w in list(self._leaving):
             w.wait(max(0, int(1000 * (until - time.monotonic()))))
         return not self.releasing
+
+    def apply_settings(self) -> None:
+        self.interpreter.behavior.tuning = self.settings.tuning()
+        if self.worker:
+            self.worker.want_diagnostics = self.settings.diagnostics
+
+    def set_posture(self, baseline: Baseline) -> None:
+        """Remember a new screen-facing posture. Only these numbers are kept."""
+        self.interpreter.behavior.baseline = baseline
+        self._keep_posture()
+
+    def set_second(self, place: tuple[float, float] | None) -> None:
+        """Remember where the second screen is, as two angles from the main posture."""
+        self.interpreter.behavior.second = place
+        self._keep_posture()
+
+    def _keep_posture(self) -> None:
+        b = self.interpreter.behavior
+        self.settings.posture = {"camera": self.camera_id, **b.baseline.to_dict(),
+                                 **({"second": list(b.second)} if b.second else {})}
 
     def set_preview(self, on: bool) -> None:
         self._want_preview = on
