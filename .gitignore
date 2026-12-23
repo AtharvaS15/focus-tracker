@@ -1,0 +1,20 @@
+.venv/
+models/
+data/
+__pycache__/
+*.pyc
+.pytest_cache/
+Focus Tracker.app/
+.venv/
+venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+.DS_Store
+*.sqlite*
+*.db
+*.db-*
+*.tflite
+*.task
+.env
+.env.*
