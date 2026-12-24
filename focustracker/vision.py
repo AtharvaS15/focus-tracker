@@ -10,6 +10,7 @@ import zipfile
 from dataclasses import replace
 import math
 from math import atan2, degrees, hypot
+from types import ModuleType
 
 import cv2
 import numpy as np
@@ -34,14 +35,24 @@ def check_models() -> None:
     """Raise CameraError unless the models are present and know what a phone is."""
     for p in (paths.FACE_MODEL, paths.LANDMARK_MODEL, paths.OBJECT_MODEL):
         if not p.is_file():
-            raise CameraError(f"The detection model {p.name} is missing. Run bash setup.sh.")
+            raise CameraError(f"The detection model {p.name} is missing. {paths.REPAIR}")
     try:
         with zipfile.ZipFile(paths.OBJECT_MODEL) as z:
             labels = z.read("labels.txt").decode().split("\n")
     except (OSError, KeyError, zipfile.BadZipFile) as e:
-        raise CameraError("The object model has no readable label list. Run bash setup.sh.") from e
+        raise CameraError(f"The object model has no readable label list. {paths.REPAIR}") from e
     if not {PHONE_LABEL, PERSON_LABEL} <= {x.strip() for x in labels}:
-        raise CameraError("The object model cannot recognise phones. Run bash setup.sh.")
+        raise CameraError(f"The object model cannot recognise phones. {paths.REPAIR}")
+
+
+def _without_plotting() -> None:
+    """MediaPipe also imports matplotlib, for charts this app never draws. That library is
+    slow to load and writes a font cache into the home folder. An empty stand-in is enough
+    for the import; anything that did try to draw would fail loudly."""
+    if "matplotlib" not in sys.modules:
+        whole, part = ModuleType("matplotlib"), ModuleType("matplotlib.pyplot")
+        whole.pyplot = part
+        sys.modules.update({"matplotlib": whole, "matplotlib.pyplot": part})
 
 
 class Detector:
@@ -60,6 +71,7 @@ class Detector:
             # MediaPipe would also load a microphone library for its audio tasks, which
             # this app does not use. None makes that import fail, which MediaPipe allows.
             sys.modules.setdefault("sounddevice", None)
+            _without_plotting()
             import mediapipe as mp
             from mediapipe.tasks.python import BaseOptions, vision
             self._mp = mp

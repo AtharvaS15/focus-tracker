@@ -1,4 +1,4 @@
-"""Entry point: python -m focustracker.app [--demo]"""
+"""Entry point: python -m focustracker.app [--demo]. See records.py for the data commands."""
 from __future__ import annotations
 
 import os
@@ -11,26 +11,37 @@ os.environ.setdefault("GLOG_minloglevel", "2")
 os.environ.setdefault("TF_CPP_MIN_LOG_LEVEL", "2")
 
 
-def icon():
-    from PySide6.QtCore import QRectF, Qt
+def icon(size: int = 512):
+    """A stopwatch in black and white, drawn for each size, on Apple's icon grid of 1024."""
+    from PySide6.QtCore import QPointF, QRectF, Qt
     from PySide6.QtGui import QColor, QIcon, QPainter, QPen, QPixmap
-    pm = QPixmap(512, 512)
+    pm = QPixmap(size, size)
     pm.fill(Qt.GlobalColor.transparent)
     p = QPainter(pm)
     p.setRenderHint(QPainter.RenderHint.Antialiasing)
-    p.setPen(Qt.PenStyle.NoPen)
+    p.scale(size / 1024, size / 1024)
+    p.setPen(QPen(QColor("#3a3a3c"), 6))                      # an edge on a dark Dock
     p.setBrush(QColor("#000000"))
-    p.drawRoundedRect(QRectF(40, 40, 432, 432), 100, 100)
+    p.drawRoundedRect(QRectF(103, 103, 818, 818), 184, 184)
+    thick = 56 if size > 32 else 80
+    white, cap = QColor("#ffffff"), Qt.PenCapStyle.RoundCap
+    ring = QRectF(292, 328, 440, 440)
     p.setBrush(Qt.BrushStyle.NoBrush)
-    ring = QRectF(140, 140, 232, 232)
-    p.setPen(QPen(QColor("#48484a"), 34)); p.drawEllipse(ring)
-    p.setPen(QPen(QColor("#ffffff"), 34, Qt.PenStyle.SolidLine, Qt.PenCapStyle.RoundCap))
-    p.drawArc(ring, 90 * 16, -250 * 16)
+    p.setPen(QPen(QColor("#48484a"), thick)); p.drawEllipse(ring)
+    p.setPen(QPen(white, thick, Qt.PenStyle.SolidLine, cap)); p.drawArc(ring, 90 * 16, -270 * 16)
+    p.drawLine(QPointF(462, 218), QPointF(562, 218))          # the crown
     p.end()
     return QIcon(pm)
 
 
 def main() -> int:
+    from . import records
+    done = records.command(sys.argv[1:])
+    if done is not None:
+        return done
+    if "--self-test" in sys.argv[1:]:
+        from .selfcheck import main as check
+        return check(sys.argv[sys.argv.index("--self-test") + 1:])
     demo = "--demo" in sys.argv[1:]
     scratch = tempfile.TemporaryDirectory(prefix="focus-tracker-demo-") if demo else None
     from PySide6.QtCore import QLockFile, Qt
@@ -43,7 +54,8 @@ def main() -> int:
     app.setApplicationName("Focus Tracker")
     app.setApplicationDisplayName("Focus Tracker")
     app.setStyle("Fusion")
-    app.setWindowIcon(icon())
+    if not paths.PACKAGED:                # the bundle has its own
+        app.setWindowIcon(icon())
     app.styleHints().setTabFocusBehavior(Qt.TabFocusBehavior.TabFocusAllControls)
     theme.apply(app)
     folder = Path(scratch.name) if demo else paths.data_dir()

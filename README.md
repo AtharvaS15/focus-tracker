@@ -3,15 +3,38 @@
 A private study timer for macOS. It answers one question, how much of my time went into studying, and lets you correct the answer.
 
 ```bash
-bash setup.sh        # once; downloads packages and models into this folder
-bash run.sh          # start the app; needs no network
-bash run.sh --demo   # simulated camera and history in a throwaway folder
-bash replay.sh       # timing engine on stdin/stdout
-bash test.sh         # all tests; no camera, no network
-.venv/bin/python scripts/benchmark.py   # measured cost of detection; no camera
+bash setup.sh                  # once: packages and models into this folder
+bash scripts/build_app.sh      # builds and checks the standalone app
+bash scripts/install_app.sh    # copies it to ~/Applications, with your earlier history
 ```
 
-After setup you can also double-click `Focus Tracker.app`. It points at this folder, so run `setup.sh` again if you move it. macOS may ask once to let it read the Downloads folder.
+Then open **Focus Tracker** with Spotlight, Finder or the Dock. The installed app needs neither this folder nor Python nor a network.
+
+For development: `bash run.sh` runs from source, `bash run.sh --demo` with a simulated camera, `bash test.sh` runs all tests, `bash replay.sh` is the timing engine on stdin/stdout.
+
+## Build, install, update
+
+- **Build:** needs a Mac with Apple silicon and Python 3.12. PyInstaller and the pinned packages go into `build.noindex/venv`, apart from the development `.venv`; only the first build downloads anything. The app is `build.noindex/Focus Tracker.app`, about 270 MB. The build ends by running a copy of the app in a throwaway home folder where the network, the camera, this project and every installed Python are forbidden: models, windows, a manual session, a camera session on test pictures, database, backup and closing. `bash scripts/verify_app.sh` repeats that check.
+- **Install:** `scripts/install_app.sh` uses `~/Applications`; name another folder, such as `/Applications`, to use that. Dragging the app there works too, but then import your history yourself (below).
+- **Update:** change `__version__` in `focustracker/__init__.py`, build, quit the app, install. Only the app is replaced. Personal data is outside it.
+- **Signature:** without a certificate the app is signed locally (“ad hoc”). That is enough on the Mac that built it. macOS recognises such an app by its exact content, so **after an update it asks for the camera again**; if it does not ask and the camera stays blocked, run `tccutil reset Camera local.focustracker`. With a code-signing certificate the permission should last; the build uses one that macOS trusts by itself, or the one you name in `FOCUS_SIGN_IDENTITY`. That was not tried here, as this Mac has none.
+- **Remove:** move the app to the Trash. Your data stays until you delete its folder.
+
+## Your data
+
+The installed app keeps everything in `~/Library/Application Support/Focus Tracker`: `focus.sqlite3` (history) and `settings.json` (preferences, calibration, window places). Run from source, the app uses `data/` in this folder instead, so the two do not share sessions.
+
+```bash
+APP="$HOME/Applications/Focus Tracker.app/Contents/MacOS/Focus Tracker"
+"$APP" --backup ~/Documents                    # a dated folder; works while the app is open
+"$APP" --restore ~/Documents/"Focus Tracker Backup 2026-12-23 22.10"
+"$APP" --import-data "path/to/previous/data"       # history of an earlier installation
+```
+
+- **Import** only reads the earlier folder. It adds sessions that are missing, never changes one that is there, compares every copied record with the original and does all of it or nothing. It can be repeated. Preferences and calibration come along unless the app already has a history.
+- **Restore** checks the backup first and sets the present data aside in a folder named “Before restore …” instead of deleting it.
+- Both refuse to run while the app is open. You can also quit the app and copy the folder in Finder.
+- **Backups keep sessions you delete later.** That is why the app makes none by itself. Delete old backups and “Before restore” folders yourself.
 
 ## The stopwatch
 
@@ -29,7 +52,7 @@ The large number is your focused time. Under it are elapsed time and your score.
 | D | Diagnostics |
 
 - **Compact timer:** a small window without a title bar. Drag it anywhere, resize it at the edges, pin it above other windows. Each shape keeps its own size and place; if its monitor is gone, it opens on one that is there.
-- **Camera view:** the small arrow under the time opens the picture beneath it, in the same window, and closes it to exactly the size it had. If there is no room below, the window moves up while the view is open. It shows what the detectors actually returned, how far each cue is (“7 of 10 s”) and why the timer runs or waits. Solid outlines count; dashed ones, such as a cup, a laptop or a phone at rest, are information only and never change your time. Detection is the same whether the view is open or closed. The extra object names are looked up every 2 s, only while the view and its annotations are on.
+- **Camera view:** in a camera session, also while the camera is starting or off, the small arrow under Pause and Finish opens the picture beneath it, in the same window, and closes it to exactly the size it had. If there is no room below, the window moves up while the view is open. It shows what the detectors actually returned, how far each cue is (“7 of 10 s”) and why the timer runs or waits. Solid outlines count; dashed ones, such as a cup, a laptop or a phone at rest, are information only and never change your time. Detection is the same whether the view is open or closed. The extra object names are looked up every 2 s, only while the view and its annotations are on.
 - **Questions about a pause** open under the time. They never take the keyboard from another app, and you can leave them for the report.
 
 **Two scores.** Absolute is focused ÷ elapsed. Adjusted is focused ÷ (elapsed − planned breaks). Only time labelled “Planned break” is left out; time still to review is not. With nothing left to divide by, the score is “–”. Below 50% is red, from 50% yellow, from 75% green; you can move both limits in Preferences. In the first five minutes the score is white.
@@ -77,14 +100,13 @@ The large number is your focused time. Under it are elapsed time and your score.
 - The camera starts only when you press **Turn on camera**. Its release is ordered first on Stop camera, Finish, closing the timer and quitting; a finished session is saved while the release is being confirmed. macOS capture calls cannot be interrupted, so the app shows “Camera is closing” until the release is confirmed and never opens a second camera meanwhile. If a call hangs, the app tells you; quitting then ends the process, which releases the camera.
 - Frames are analysed in memory and dropped. Face landmarks are reduced at once to a few numbers (angles, lip opening), of which at most a few seconds are held in memory. Calibration stores five numbers, two more for a second screen, and which camera they belong to; they describe a posture, not a person. There is no recording, microphone or screen capture, identity recognition or network code.
 - **MediaPipe is pinned to 0.10.33 on purpose.** Version 0.10.35 and the later releases checked contain a Google usage-metrics uploader. `setup.sh` fails if the installed library contains it. Do not upgrade without checking.
-- MediaPipe declares a microphone library (`sounddevice`) for its audio features. The app blocks it from loading.
+- MediaPipe declares a microphone library (`sounddevice`) for its audio features. The app blocks it from loading, and the packaged app does not contain it. Nor does it contain Qt's network library. Python's own socket module is part of the language and is there, unused.
+- The packaged app uses the hardened runtime: other programs cannot inject code into it to reach the camera. Library validation is off, because without a paid certificate the libraries have no common team; their signatures are still checked.
 
 | What | Where |
 |---|---|
-| History | `data/focus.sqlite3` |
-| Preferences | `data/settings.json` |
-| Models | `models/` |
-| Packages | `.venv/` |
+| History and preferences | `~/Library/Application Support/Focus Tracker` (from source: `data/`) |
+| Models and libraries | inside the app (from source: `models/`, `.venv/`) |
 
 Deleting a session overwrites its content in the database file. Backups such as Time Machine are outside the app's control. CSV exports have a last column, `adjusted_pct`. They leave out goals and notes unless you choose to include them.
 
@@ -117,10 +139,12 @@ Share of **one** core on an Apple M4 on battery with Low Power Mode, 1280×720 p
 
 The face mesh runs on every observation, the object model on every other one until a possible phone appears. Moving lips are looked at about ten times a second; if six seconds of that do not look like speech, it rests between short checks. Over ten minutes of chewing this is 7 instead of 11 looks a second. The price: a conversation that begins right after chewing is noticed after about 15 s instead of 11 s.
 
-The window by itself costs about 1.5 to 2.5% while the tenths run (0.7% before, without tenths), about 1% or less without them, 4% with the camera view open and 0.3% when hidden. Turn off “Show tenths of a second” in Preferences to save the difference. These figures leave out the camera driver. Battery use was not measured. Results are in `benchmarks/results/v0.5/`.
+The window by itself costs about 1.5 to 2.5% while the tenths run (0.7% before, without tenths), about 1% or less without them, 4% with the camera view open and 0.3% when hidden. Turn off “Show tenths of a second” in Preferences to save the difference. The packaged app analyses a picture as fast as the source version (36 and 35 ms) and uses the same memory, 180 MB when idle. These figures leave out the camera driver. Battery use was not measured. Results are in `benchmarks/results/v0.5/`.
 
 ## Known limits
 
+- The app is for Apple silicon and macOS 26 or later, and was tested only on the Mac that built it. Another Mac would block it, as it is not notarised.
+- The first launch after an installation takes a few seconds while macOS checks the app; later ones about one.
 - **Angles, limits and the speech rules were set on rendered and synthetic data, not on people.** Expect to adjust them; that is what the diagnostics are for.
 - The measured angle is smaller than the real one when you turn: a rendered 30° turn read as about 21°.
 - Someone facing the screen while talking on a call or to someone behind it is only “speech-like movement”. A quiet listener is not detected. When you turn so far that the lips are hidden, only “Turned away” applies.
@@ -134,6 +158,27 @@ The window by itself costs about 1.5 to 2.5% while the tenths run (0.7% before, 
 - If you put your phone down in a new place, it counts as visible. Use “That is my phone resting on the desk” in the prompt.
 - The timer may not float over another app's full-screen Space. Use a normal window for the PDF if so.
 
-## Code
+## Architecture
 
-`engine.py` (timing rules), `accounting.py` (totals), `timeline.py` (corrections), `live.py` (clocks, sleep, saving), `cues.py` (detections to cues), `behavior.py` (posture and speech), `vision.py` (camera and models), `explain.py` (why the timer runs or waits), `store.py` (SQLite, CSV), `ui/`. `scripts/screenshots.py FOLDER` draws every screen with simulated data; the current ones are in `screenshots/`. `replay.py` uses the same engine and accounting as the app.
+```
+camera thread (vision.py) ─ frames ─> MediaPipe models ─> Detection
+        │ Qt signal, a few times a second
+cues.py, behavior.py ─ face, phone, posture, speech ─> engine.py ─ intervals ─> accounting.py ─ scores
+        │                                                   │
+ui/ (window, timer, live view, review, pages)          live.py ─ checkpoints ─> store.py (SQLite)
+```
+
+One process, two threads: the interface with timing and storage, and the camera with the models. Pictures never leave the camera thread, except as a preview while the camera view is open.
+
+| File | Task |
+|---|---|
+| `engine.py`, `accounting.py`, `timeline.py` | timing rules, totals and scores, corrections; no interface, no clock |
+| `live.py`, `clock.py` | a running session: clocks, sleep, saving |
+| `vision.py`, `cues.py`, `behavior.py` | camera and models, detections to cues, posture and speech |
+| `explain.py` | why the timer runs or waits |
+| `store.py`, `records.py`, `paths.py` | database and CSV; import, backup, restore; where things are |
+| `ui/` | windows and pages |
+| `selfcheck.py` | `--self-test`, used by the build |
+| `packaging/`, `scripts/` | bundle recipe, permissions, build, verification, installation |
+
+`replay.py` uses the same engine and accounting as the app. `scripts/screenshots.py FOLDER` draws every screen with simulated data; the current ones are in `screenshots/`, those starting with `packaged` were taken by the packaged app.

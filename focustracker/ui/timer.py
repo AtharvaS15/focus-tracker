@@ -35,8 +35,9 @@ class Shape:
         self.least, self.usual, self.side, self.top, self.bar = QSize(*least), QSize(*usual), side, top, bar
 
 
-LARGE = Shape((600, 400), (860, 640), 40, 16, 52)
-COMPACT = Shape((240, 132), (320, 156), 16, 10, 38)
+LARGE = Shape((600, 460), (860, 640), 40, 16, 52)
+COMPACT = Shape((240, 152), (320, 176), 16, 10, 60)
+ARROW = 24                            # height of the row with the chevron in the compact shape
 
 
 def onto_screen(want: QRect, screens: list[QRect]) -> QRect:
@@ -142,6 +143,7 @@ class TimerWindow(QWidget):
         self.shape, self.compact = LARGE, False
         self.base = LARGE.usual               # size without prompts and camera view
         self.view_open = False
+        self.has_view = False                 # a camera session has a live view, whatever the camera is doing
         self._was_viewing = False
         self._fitting = False
         self._home: tuple[int, int] | None = None     # (wanted y, y it was moved to) while there was no room below
@@ -220,10 +222,15 @@ class TimerWindow(QWidget):
         box.addWidget(self.target_text, 0, A.AlignHCenter)
         box.addWidget(self.gap_c)
         box.addWidget(self.controls, 0, A.AlignHCenter)
+        self.gap_g = QWidget()
+        box.addWidget(self.gap_g)
+        self.chevron = IconButton("down", "Show the camera view", "Show the camera view (C)", self.switch_view, 32, "ink")
+        self.chevron.hide()
+        box.addWidget(self.chevron, 0, A.AlignHCenter)      # directly beneath the controls in both shapes
         box.addStretch(4)
         outer.addWidget(self.top, 1)
 
-        # the bar with the chevron
+        # the bar
         self.bar = QWidget()
         self.camera_dot, self.camera_text = Dot(), label("", "small")
         self.camera_button = button("Stop camera", self._camera_pressed, "tiny")
@@ -232,7 +239,6 @@ class TimerWindow(QWidget):
         line.setContentsMargins(0, 0, 0, 0)
         self.camera_row.setLayout(line)
         self.light = Dot()                    # the camera in the compact shape
-        self.chevron = IconButton("down", "Show the camera view", "Show the camera view (C)", self.switch_view)
         self.pin = IconButton("pin", "Keep above other windows", slot=None, size=26)
         self.pin.setCheckable(True)
         self.pin.toggled.connect(self._pin)
@@ -246,13 +252,16 @@ class TimerWindow(QWidget):
             side.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Preferred)   # so that both are equal
         self.right_box.addStretch(1)
         self.left_box.addStretch(1)
-        for w in (self.light, self.pin, self.shape_button, self.full_button):
+        for w in (self.pin, self.shape_button, self.full_button):
             self.right_box.addWidget(w)
-        self.bar_box = QHBoxLayout(self.bar)
+        self.bar_rows = QVBoxLayout(self.bar)
+        self.bar_rows.setContentsMargins(0, 0, 0, 0)
+        self.bar_rows.setSpacing(0)
+        self.bar_box = QHBoxLayout()
         self.bar_box.setSpacing(4)
         self.bar_box.addWidget(self.left, 1)
-        self.bar_box.addWidget(self.chevron)
         self.bar_box.addWidget(self.right, 1)
+        self.bar_rows.addLayout(self.bar_box, 1)
         outer.addWidget(self.bar)
 
         # what needs an answer
@@ -340,23 +349,28 @@ class TimerWindow(QWidget):
         s, side = self.shape, self.shape.side
         self.setAttribute(Qt.WidgetAttribute.WA_ContentsMarginsRespectsSafeArea, not compact)
         self.top_box.setContentsMargins(side, s.top, side, 0)
-        self.bar.setFixedHeight(s.bar)
-        self.bar_box.setContentsMargins(side - 2 if compact else 20, 0, side - 4 if compact else 16, 4 if compact else 8)
+        self._size_bar()
+        self.bar_box.setContentsMargins(*((side - 4, 0, side - 4, 2) if compact else (20, 0, 16, 8)))
         self.notes_box.setContentsMargins(side, 2, side, 14)
         self.holder_box.setContentsMargins(side, 2, side, 8)
         for w, high in ((self.gap_a, 2 if compact else 18), (self.gap_b, 4 if compact else 18), (self.gap_c, 0 if compact else 34),
-                        (self.gap_e, 0 if compact else 12), (self.gap_f, 0 if compact else 6)):
+                        (self.gap_e, 0 if compact else 12), (self.gap_f, 0 if compact else 6), (self.gap_g, 0 if compact else 10)):
             w.setFixedHeight(high)
         self.gap_d.setFixedWidth(2 if compact else 14)
         for w in (self.main, self.done):
             w.set_small(compact)
         self.controls.layout().setSpacing(8 if compact else 14)
+        self.chevron.setFixedSize(*((ARROW, ARROW) if compact else (32, 32)))
         if compact:
-            self.left_box.insertWidget(0, self.controls)
+            self.left_box.insertWidget(0, self.light, 0, Qt.AlignmentFlag.AlignVCenter)
+            self.bar_box.insertWidget(1, self.controls)
+            self.bar_rows.addWidget(self.chevron, 0, Qt.AlignmentFlag.AlignHCenter)
             self.foot.insertWidget(0, self.camera_row)
         else:
             self.top_box.removeWidget(self.controls)
             self.top_box.insertWidget(self.top_box.indexOf(self.gap_c) + 1, self.controls, 0, Qt.AlignmentFlag.AlignHCenter)
+            self.top_box.removeWidget(self.chevron)
+            self.top_box.insertWidget(self.top_box.indexOf(self.gap_g) + 1, self.chevron, 0, Qt.AlignmentFlag.AlignHCenter)
             self.left_box.insertWidget(0, self.camera_row)
         for w in (self.goal, self.elapsed_name, self.full_button):
             w.setVisible(not compact)
@@ -368,6 +382,21 @@ class TimerWindow(QWidget):
                                     "Large timer (M)" if compact else "Compact timer (M)")
         self.setMinimumSize(s.least)
         self._show_metric()
+
+    def _size_bar(self) -> None:
+        self.bar_high = self.shape.bar - (ARROW if self.compact and not self.has_view else 0)
+        self.bar.setFixedHeight(self.bar_high)
+
+    def _offer_view(self, on: bool) -> None:
+        """The chevron belongs to camera sessions, also while the camera starts, fails or is off."""
+        self._show(self.chevron, on)
+        if on == self.has_view:
+            return
+        self.has_view = on
+        self._size_bar()
+        if not on:
+            self.set_view(False)
+        self.fit()
 
     def _size_text(self, zoom: float) -> None:
         """The small lines grow a little with very large numerals."""
@@ -520,7 +549,8 @@ class TimerWindow(QWidget):
             self.holder.setVisible(self.view_open)
             self.view.arrange(width - 2 * self.shape.side)
             self._show_labels_button()
-            least = self.shape.least.height() - self.shape.bar
+            fixed = self.bar_high + self.contentsMargins().top()      # macOS keeps a strip for the round buttons
+            least = self.shape.least.height() - fixed
             if not self._windowed():
                 self.top.setMinimumHeight(least); self.top.setMaximumHeight(16777215)
                 self.holder.setFixedHeight(min(view, round(.42 * self.height())))
@@ -529,12 +559,13 @@ class TimerWindow(QWidget):
             room = QWidget.screen(self).availableGeometry()
             want = self.base.height() + notes + view
             total = min(want, room.height())
-            top = max(least, self.base.height() - self.shape.bar - (want - total))
+            spare = view - self.view.least_for(width - 2 * self.shape.side) - 44 if view else 0
+            top = max(least, self.base.height() - fixed - max(0, want - total - spare))
             if self.view_open:                # the time keeps its place, the picture takes the rest
                 self.top.setFixedHeight(top)
             else:
                 self.top.setMinimumHeight(least); self.top.setMaximumHeight(16777215)
-            floor = least + self.shape.bar + notes + (180 if self.view_open else 0)
+            floor = least + fixed + notes + (180 if self.view_open else 0)
             total = max(total, floor)
             at = self.geometry()              # not x() and y(): those include a frame
             y = at.y()
@@ -584,7 +615,7 @@ class TimerWindow(QWidget):
         self.set_view(not self.view_open)
 
     def set_view(self, on: bool) -> None:
-        if on == self.view_open or on and not self.chevron.isVisibleTo(self.bar):
+        if on == self.view_open or on and not self.has_view:
             return
         self.view_open = on
         self.chevron.show_icon("up" if on else "down", f"{'Hide' if on else 'Show'} the camera view",
@@ -771,7 +802,7 @@ class TimerWindow(QWidget):
     def _camera(self, session, engine, link) -> None:
         has_camera = session.mode == "camera"
         self._show(self.camera_row, has_camera and (not engine.finished or link.releasing))
-        self._show(self.chevron, has_camera and not engine.finished)
+        self._offer_view(has_camera and not engine.finished)
         self._show(self.light, self.compact and has_camera)
         on = link.state not in ("off", "failed")
         text = {"off": "Camera off", "asking": "Camera: waiting for permission", "starting": "Camera starting",
@@ -901,7 +932,7 @@ class TimerWindow(QWidget):
         add(self.main.text(), self.toggle.emit, "P", on=running)
         add(self.done.text(), self.finish.emit, "Ctrl+Return")
         m.addSeparator()
-        add("Camera view", self.switch_view, "C", self.view_open, self.chevron.isVisibleTo(self.bar))
+        add("Camera view", self.switch_view, "C", self.view_open, self.has_view)
         add("Annotations", self.switch_labels, "A", self.settings.annotations, self.view_open)
         add("Adjusted score", self.switch_metric, "S", self.settings.metric == "adjusted")
         m.addSeparator()

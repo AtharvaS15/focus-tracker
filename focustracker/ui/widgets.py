@@ -167,9 +167,9 @@ class KeyFocus:
 
 class IconButton(KeyFocus, QAbstractButton):
     """A quiet icon that turns white under the pointer."""
-    def __init__(self, icon: str, name: str, hint: str = "", slot=None, size: int = 28):
+    def __init__(self, icon: str, name: str, hint: str = "", slot=None, size: int = 28, color: str = "dim"):
         super().__init__()
-        self.icon_name = icon
+        self.icon_name, self.color = icon, color
         self.setAccessibleName(name)
         self.setToolTip(hint or name)
         self.setFixedSize(size, size)
@@ -193,7 +193,7 @@ class IconButton(KeyFocus, QAbstractButton):
             p.drawRoundedRect(QRectF(self.rect()).adjusted(1.5, 1.5, -1.5, -1.5), 7, 7)
         inset = self.width() * .16
         paint_icon(p, self.icon_name, QRectF(self.rect()).adjusted(inset, inset, -inset, -inset),
-                   theme.c("ink" if bright else "dim"))
+                   theme.c("ink" if bright else self.color))
 
 
 class ControlButton(KeyFocus, QPushButton):

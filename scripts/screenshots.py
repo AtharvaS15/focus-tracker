@@ -70,7 +70,7 @@ def see(seconds, face=True, held=False, down=0, side=0, talking=False, tick=True
         w.preview.emit(w._picture(face, held, down, side))
 
 
-def compact(on, w=320, h=156):
+def compact(on, w=320, h=176):
     f.settings.compact_place = dict(x=100, y=60, w=w, h=h)
     t.set_shape(on)
     settle()
@@ -110,9 +110,19 @@ t.chips["phone"].click()
 see(300)
 shot(t, "10-session-running")
 
+for shape in (False, True):              # the camera is still starting
+    compact(shape)
+    name = "compact" if shape else "session"
+    f.link._set("starting", ""); f._tick()
+    shot(t, f"{'34' if shape else '33'}-{name}-camera-starting-collapsed")
+    t.set_view(True); f._tick()
+    shot(t, f"{'34' if shape else '33'}-{name}-camera-starting-expanded")
+    t.set_view(False); f.link._set("on", ""); f._tick()
+compact(False)
+
 compact(True)
 shot(t, "11-compact")
-compact(False); compact(True, 240, 132)
+compact(False); compact(True, 240, 152)
 shot(t, "12-compact-smallest")
 compact(False); compact(True, 560, 240)
 shot(t, "13-compact-wide")

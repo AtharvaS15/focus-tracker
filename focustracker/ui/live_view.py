@@ -98,6 +98,10 @@ class LiveView(QWidget):
             return max(self.TEXT_HEIGHT, round((width - 28) * .6 * 9 / 16))
         return round(width * 9 / 16) + 10 + self._text_height(width)
 
+    def least_for(self, width: int) -> int:
+        """Where the screen is too low, the picture shrinks this far before the time does."""
+        return self.TEXT_HEIGHT if width >= self.WIDE else self._text_height(width) + 100
+
     def _text_height(self, width: int) -> int:
         return self.TEXT_HEIGHT + (44 if width < 270 else 0)      # the words need more lines there
 
@@ -139,6 +143,8 @@ class LiveView(QWidget):
         waiting = len(live.to_review())
         if state == "Running" and waiting:
             why += f" {waiting} earlier {'pause waits' if waiting == 1 else 'pauses wait'} for your answer."
+        if state == "Running" and self.link.state != "on":
+            why = "Nothing is judged until the camera shows a picture."
         self.state.setText({"Running": "Timer running", "Paused": "Timer paused", "Returning": "Timer resuming",
                             "Finished": "Session finished"}[state])
         self.why.setText(why)

@@ -166,7 +166,7 @@ def test_after_sleep_the_tenths_do_not_invent_focus(ft):
 
 # ---- the compact shape ----
 
-def small(f, w=320, h=156, x=100, y=60):
+def small(f, w=320, h=176, x=100, y=60):
     f.settings.compact_place = dict(x=x, y=y, w=w, h=h)
     f.timer.set_shape(True); settle()
     return f.timer
@@ -196,11 +196,100 @@ def test_no_room_below_moves_the_window_up_and_back(ft):
     assert t.geometry() == before
 
 
+CAMERA_STATES = ["asking", "starting", "on", "lost", "failed", "closing", "off"]
+
+
+def beneath_the_controls(t):
+    """The chevron is there, white, inside the window, centred and right below Pause and Finish."""
+    c, k = (QRect(w.mapTo(t, QPoint(0, 0)), w.size()) for w in (t.chevron, t.controls))
+    assert t.chevron.isVisible() and t.chevron.isEnabled() and t.rect().contains(c)
+    assert abs(c.center().x() - k.center().x()) <= 1 and abs(c.center().x() - t.rect().center().x()) <= 1
+    assert 0 <= c.top() - k.bottom() <= 16, (c, k)
+    picture = t.chevron.grab().toImage()
+    assert max(picture.pixelColor(x, y).lightness() for x in range(picture.width()) for y in range(picture.height())) > 230
+    assert t.childAt(c.center()) is t.chevron                 # nothing lies over it
+
+
+@pytest.mark.parametrize("compact", [False, True])
+@pytest.mark.parametrize("state", CAMERA_STATES)
+def test_chevron_is_beneath_the_controls_whatever_the_camera_does(ft, compact, state):
+    camera_session(ft); t = ft.timer
+    if compact:
+        small(ft)
+    else:
+        settle()
+    before = t.geometry()
+    ft.link._set(state, ""); ft._tick(); settle()
+    beneath_the_controls(t)
+    assert t.chevron.icon_name == "down"
+    click(t.chevron); settle()
+    assert t.view_open and t.view.isVisible() and t.view.preview.isVisible() and t.height() > before.height()
+    beneath_the_controls(t)
+    assert t.chevron.icon_name == "up"
+    if state != "on":
+        assert t.view.preview.message                          # says why there is no picture yet
+        assert "Nothing in view" not in t.view.why.text()      # nobody has looked
+    click(t.chevron); settle()
+    assert not t.view.isVisible() and t.geometry() == before
+    beneath_the_controls(t)
+
+
+@pytest.mark.parametrize("size", [(600, 460), (240, 152)])
+def test_chevron_fits_the_smallest_windows(ft, size):
+    camera_session(ft); t = ft.timer
+    if size[0] < 600:
+        small(ft, *size)
+    else:
+        ft.live.session.target = 60 * M; ft._tick()             # one line more
+        t.resize(*size); settle()
+    assert t.size() == QSize(*size)
+    beneath_the_controls(t); inside(t)
+
+
+def test_chevron_after_stopping_the_camera_and_in_the_next_session(ft):
+    camera_session(ft); settle()
+    click(ft.timer.camera_button); ft._tick(); settle()
+    assert ft.link.state in ("off", "closing"); beneath_the_controls(ft.timer)
+    ft.finish(); ft.show_start(); settle()
+    click(ft.start.manual); click(ft.start.go); settle()
+    assert not ft.timer.chevron.isVisible() and not ft.timer.view_open      # nothing to show without a camera
+    ft.finish(); ft.show_start(); ScriptedWorker.made.clear(); settle()
+    camera_session(ft); settle(); beneath_the_controls(ft.timer)
+
+
+def test_the_compact_timer_is_lower_without_a_camera(ft):
+    click(ft.start.go); t = small(ft); settle()
+    assert t.bar.height() < COMPACT.bar; inside(t)
+
+
+def test_opening_the_view_shows_what_is_known_and_detection_goes_on(ft):
+    camera_session(ft); settle(); t = ft.timer; w = ScriptedWorker.made[-1]
+    click(t.chevron); settle(); play(ft, 2, phone=True)
+    image = QImage(64, 36, QImage.Format.Format_RGB888); image.fill(0); w.preview.emit(image)
+    assert t.view.preview.image is not None and any("counts" in m.text for m in t.view.preview.boxes)
+    assert t.view.state.text() == "Timer running" and "Phone in view" in t.view.why.text() and t.view.values["Phone"].text() != "–"
+    click(t.chevron); settle(); play(ft, 10, phone=True)
+    assert w.running and len(ScriptedWorker.made) == 1 and ft.live.engine.status == "interrupted"
+
+
+def test_the_regular_timer_stays_in_place_too(ft):
+    camera_session(ft); settle(); play(ft, 2); t = ft.timer
+    time_of = lambda: QRect(t.stopwatch.mapTo(t, QPoint(0, 0)), t.stopwatch.size())
+    before = time_of()
+    room = ft.main.screen().availableGeometry().height()
+    if room < t.height() + t.view.least_for(t.width() - 80) + 44:
+        pytest.skip("this screen is too low for it")
+    click(t.chevron); settle()
+    assert time_of() == before
+    click(t.chevron); settle()
+    assert time_of() == before
+
+
 def test_a_size_chosen_while_open_is_kept(ft):
     camera_session(ft); t = small(ft); t.set_view(True); settle()
     t.resize(400, t.height() + 60); settle()
     t.set_view(False); settle()
-    assert t.size() == QSize(400, 156)
+    assert t.size() == QSize(400, 176)
 
 
 def test_view_never_touches_the_camera_or_the_timing(ft):
@@ -257,7 +346,7 @@ def inside(window):
     assert not [s for s in window.findChildren(QScrollBar) if s.isVisible()]
 
 
-@pytest.mark.parametrize("size", [(240, 132), (320, 156), (640, 260), None])
+@pytest.mark.parametrize("size", [(240, 152), (320, 176), (640, 260), None])
 def test_nothing_is_clipped_in_any_state(ft, size):
     camera_session(ft); t = ft.timer
     if size:
