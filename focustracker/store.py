@@ -158,18 +158,19 @@ class Store:
             out = csv.writer(handle)
             out.writerow(["row", "session_id", "mode", "status", "goal", "start", "end",
                           "duration_s", "focused_s", "focused_pct", "provisional", "label",
-                          "source", "causes", "note"])
+                          "source", "causes", "note", "adjusted_pct"])
             for s in reversed(sessions):
                 events = self.events(s.id)
                 m = summarize(s.elapsed, events)
                 out.writerow(["session", s.id, s.mode, s.status, text(s.goal), when(s, 0),
                               when(s, s.elapsed), round(s.elapsed / US, 3), round(m.focused / US, 3),
                               "" if m.percent is None else fmt_pct(m.percent)[:-1],
-                              "yes" if m.provisional else "no", "", "", "", ""])
+                              "yes" if m.provisional else "no", "", "", "", "",
+                              "" if m.adjusted is None else fmt_pct(m.adjusted)[:-1]])
                 for e in events:
                     out.writerow(["event", s.id, s.mode, "", "", when(s, e.start), when(s, e.end),
                                   round((e.end - e.start) / US, 3), "", "", "", LABELS[e.label],
-                                  e.source, " + ".join(e.causes), text(e.note)])
+                                  e.source, " + ".join(e.causes), text(e.note), ""])
         return len(sessions)
 
 

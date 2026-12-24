@@ -63,12 +63,36 @@ def prevent_app_nap():
         return lambda: None
 
 
+def show_window_buttons(window_id: int, on: bool) -> None:
+    """The three round buttons. The compact timer has none; they would fill half of it."""
+    try:
+        import objc
+        window = objc.objc_object(c_void_p=int(window_id)).window()
+        for i in range(3):
+            window.standardWindowButton_(i).setHidden_(not on)
+    except Exception:
+        pass
+
+
+def black_title_bar(window_id: int) -> None:
+    """Continue the black page behind the title bar."""
+    try:
+        import objc
+        from AppKit import NSColor
+        window = objc.objc_object(c_void_p=int(window_id)).window()
+        window.setTitlebarAppearsTransparent_(True)
+        window.setTitleVisibility_(1)
+        window.setBackgroundColor_(NSColor.blackColor())
+    except Exception:
+        pass
+
+
 def float_over_full_screen(window_id: int, on: bool) -> None:
     """Let the timer sit beside a PDF that fills its own Space."""
     try:
         import objc
         view = objc.objc_object(c_void_p=int(window_id))
         window = view.window()
-        window.setCollectionBehavior_((1 << 0) | (1 << 8) if on else 0)
+        window.setCollectionBehavior_((1 << 0) | (1 << 8) if on else 1 << 7)      # else: may fill a Space itself
     except Exception:
         pass

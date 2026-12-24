@@ -19,6 +19,7 @@ def real_worker(interpreter: Interpreter, settings: Settings):
     return CameraWorker(interpreter, settings.samples_per_s, lambda: open_webcam(index))
 
 
+SAME_PLACE = 5.0                          # degrees; a larger change of posture means things moved
 STUCK_S = 3.0                             # closing normally takes well under a second
 
 
@@ -42,7 +43,7 @@ class CameraLink(QObject):
         self._leaving: list = []          # stopped workers that still hold the camera
         self._closing_since = 0.0
         self._start_when_released = False
-        self._want_preview = False
+        self._want_preview = self._want_objects = False
         self._permission.connect(self._permission_answer)
 
     # Called only from a button the user pressed.
@@ -83,14 +84,15 @@ class CameraLink(QObject):
             self.camera_id = camera
             saved = self.settings.posture
             known = Baseline.from_dict(saved) if saved.get("camera") == camera else None
-            self.interpreter.behavior.second = second_from(saved.get("second")) if known else None
-            self.interpreter.behavior.baseline = known
+            self.interpreter.behavior.set_screens(known, second_from(saved.get("second")) if known else None)
+        self.interpreter.behavior.restart()
         try:
             self.worker = w = self._make_worker(self.interpreter, self.settings)
         except Exception as e:
             return self._fail(f"The camera component could not load: {e}")
         w.want_preview = self._want_preview
         w.want_diagnostics = self.settings.diagnostics
+        w.want_objects = self._want_objects
         w.observed.connect(self._on_observed)
         w.preview.connect(self._on_preview)
         w.ready.connect(self._on_ready)
@@ -166,8 +168,19 @@ class CameraLink(QObject):
             self.worker.want_diagnostics = self.settings.diagnostics
 
     def set_posture(self, baseline: Baseline) -> None:
-        """Remember a new screen-facing posture. Only these numbers are kept."""
-        self.interpreter.behavior.baseline = baseline
+        """Remember a new screen-facing posture. Only these numbers are kept.
+
+        The second screen is stored relative to it. After a small correction that is
+        worked out again, as the screen itself did not move. After a larger one nobody
+        knows what moved, so its position is dropped and turning is not reported until
+        the user shows it again."""
+        b = self.interpreter.behavior
+        old, second = b.baseline, b.second
+        if second:
+            down, side = old.pitch - baseline.pitch, old.yaw - baseline.yaw
+            second = ((round(second[0] + down, 1), round(second[1] + side, 1))
+                      if max(abs(down), abs(side)) <= SAME_PLACE else None)
+        b.set_screens(baseline, second)
         self._keep_posture()
 
     def set_second(self, place: tuple[float, float] | None) -> None:
@@ -177,13 +190,26 @@ class CameraLink(QObject):
 
     def _keep_posture(self) -> None:
         b = self.interpreter.behavior
-        self.settings.posture = {"camera": self.camera_id, **b.baseline.to_dict(),
-                                 **({"second": list(b.second)} if b.second else {})}
+        if b.baseline:
+            self.settings.posture = {"camera": self.camera_id, **b.baseline.to_dict(),
+                                     **({"second": list(b.second)} if b.second else {})}
+
+    def set_idle(self, on: bool) -> None:
+        """The user paused the session, or went on."""
+        if self.worker and hasattr(self.worker, "set_idle"):
+            self.worker.set_idle(on and not self.settings.diagnostics and not self._want_preview)
 
     def set_preview(self, on: bool) -> None:
         self._want_preview = on
         if self.worker:
             self.worker.want_preview = on
+
+    def set_view(self, on: bool) -> None:
+        """Somebody looks at the live view, or no longer does. Detection goes on either way."""
+        self._want_objects = on and self.settings.annotations
+        if self.worker:
+            self.worker.want_objects = self._want_objects
+        self.set_preview(on)
 
     def _set(self, state: str, message: str) -> None:
         if (state, message) != (self.state, self.message):

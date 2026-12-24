@@ -24,6 +24,20 @@ class Summary:
         return 100 * self.focused / self.elapsed if self.elapsed else None
 
     @property
+    def planned(self) -> int:
+        """Time spent on planned breaks."""
+        return self.by_label.get(BREAK, 0)
+
+    @property
+    def adjusted(self) -> float | None:
+        """Focused share of the time that was meant for work, so without planned breaks."""
+        rest = self.elapsed - self.planned
+        return 100 * self.focused / rest if rest > 0 else None
+
+    def score(self, metric: str = "absolute") -> float | None:
+        return self.adjusted if metric == "adjusted" else self.percent
+
+    @property
     def unresolved(self) -> int:
         return self.by_label.get(UNRESOLVED, 0)
 
@@ -43,6 +57,18 @@ class Summary:
     @property
     def by_count(self) -> list:
         return sorted(self.distractions, key=lambda d: (-d[2], -d[1], d[0]))
+
+
+NEUTRAL = 5 * 60 * US                 # a score means little before this
+
+
+def band(value: float | None, elapsed: int, low: float = 50, high: float = 75) -> str:
+    """How to colour a score, the same everywhere: neutral, low, mid or high. It goes by
+    the number as it is shown, so that 75.0% is never coloured as less than 75."""
+    if value is None or elapsed < NEUTRAL:
+        return "neutral"
+    value = round(value, 1)
+    return "low" if value < low else "mid" if value < max(low, high) else "high"
 
 
 def segments(elapsed: int, intervals: list[Interval]) -> list[tuple[int, int, str, Interval | None]]:

@@ -5,13 +5,13 @@ from datetime import datetime
 
 from PySide6.QtCore import QDateTime, Qt, Signal
 from PySide6.QtWidgets import (QAbstractItemView, QComboBox, QDateTimeEdit, QGridLayout, QHeaderView,
-                               QLineEdit, QScrollArea, QTableWidget, QTableWidgetItem, QVBoxLayout, QWidget)
+                               QLineEdit, QTableWidget, QTableWidgetItem, QVBoxLayout, QWidget)
 
 from .. import timeline
-from ..accounting import suggestion, summarize
+from ..accounting import band, suggestion, summarize
 from ..model import LABELS, OTHER, UNRESOLVED, US, Interval, fmt_dur, fmt_pct
-from .pages import Page
-from .widgets import NAMES, Swatch, TimelineBar, button, card, hhmm, label, row
+from .pages import Page, scrolling
+from .widgets import NAMES, Breakdown, Score, Swatch, TimelineBar, button, hhmm, label, row, rule, section
 
 
 class ReviewPage(QWidget):
@@ -19,45 +19,51 @@ class ReviewPage(QWidget):
     delete = Signal(str)
     keep_going = Signal(str)
 
-    def __init__(self, store):
+    def __init__(self, store, settings):
         super().__init__()
+        self.settings = settings
         self.store, self.session, self.events = store, None, []
         self.current, self.adding, self.loading, self.undo_stack = None, False, False, []
         outer = QVBoxLayout(self)
         outer.setContentsMargins(0, 0, 0, 0)
-        scroll = QScrollArea()
-        scroll.setWidgetResizable(True)
-        scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
         page = Page()
-        scroll.setWidget(page)
-        outer.addWidget(scroll)
+        outer.addWidget(scrolling(page))
         self.box = page.box
         self.title, self.sub = label("", "title", wrap=True), label("", "dim")
-        self.box.addWidget(self.title)
-        self.box.addWidget(self.sub)
+        head = QVBoxLayout()
+        head.setSpacing(4)
+        head.addWidget(self.title); head.addWidget(self.sub)
+        self.box.addLayout(head)
 
         # numbers
-        frame, box = card()
-        self.hero, self.hero_note = label("–", "hero"), label("", "dim", wrap=True)
-        left = QVBoxLayout()
-        left.setSpacing(0)
-        left.addWidget(self.hero); left.addWidget(self.hero_note); left.addStretch(1)
+        self.hero, self.adjusted = Score(60, False), Score(60, False)
+        self.hero_note = label("", "dim", wrap=True)
+        scores = QGridLayout()
+        scores.setHorizontalSpacing(56); scores.setVerticalSpacing(0)
+        for i, (score, name, hint) in enumerate((
+                (self.hero, "Absolute", "of all elapsed time was focused"),
+                (self.adjusted, "Adjusted", "of the time without planned breaks"))):
+            scores.addWidget(label(name, "heading"), 0, i)
+            scores.addWidget(score, 1, i, Qt.AlignmentFlag.AlignLeft)
+            scores.addWidget(label(hint, "dim"), 2, i)
+        scores.setColumnStretch(2, 1)
+        self.box.addLayout(scores)
+        self.box.addWidget(self.hero_note)
         self.values = {}
+        frame, box = section()
         grid = QGridLayout()
-        grid.setHorizontalSpacing(28); grid.setVerticalSpacing(2)
-        for i, (key, name) in enumerate((("focused", "Focused"), ("elapsed", "Elapsed, with breaks"),
+        grid.setHorizontalSpacing(16); grid.setVerticalSpacing(1)
+        for i, (key, name) in enumerate((("focused", "Focused"), ("elapsed", "Elapsed"), ("breaks", "Planned breaks"),
                                          ("longest", "Longest block"), ("count", "Interruptions"))):
             self.values[key] = label("", "value")
-            r, col = divmod(i, 2)
-            grid.addWidget(label(name, "dim"), r * 2, col)
-            grid.addWidget(self.values[key], r * 2 + 1, col)
-        line = row(left, grid, spacing=24)
-        line.setStretch(0, 1); line.setStretch(1, 1)
-        box.addLayout(line)
+            grid.addWidget(label(name, "small"), 0, i)
+            grid.addWidget(self.values[key], 1, i)
+            grid.setColumnStretch(i, 1)
+        box.addLayout(grid)
         self.box.addWidget(frame)
 
         # timeline
-        frame, box = card()
+        frame, box = section()
         self.undo_button = button("Undo", self._undo, "link")
         self.add_button = button("Add interruption", self._start_adding)
         box.addLayout(row(label("Timeline", "heading"), None, self.undo_button, self.add_button))
@@ -89,7 +95,7 @@ class ReviewPage(QWidget):
         box.addWidget(self.empty)
 
         # editor
-        self.editor, inner = card("prompt", 14)
+        self.editor, inner = section(spacing=8)
         self.editor_title = label("", "heading")
         self.evidence = label("", "dim", wrap=True)
         inner.addWidget(self.editor_title)
@@ -125,26 +131,28 @@ class ReviewPage(QWidget):
         self.box.addWidget(frame)
 
         # findings
-        frame, box = card()
-        box.addWidget(label("Confirmed distractions", "heading"))
-        self.by_time, self.by_count = label("", wrap=True), label("", wrap=True)
+        frame, box = section("Confirmed distractions")
+        self.by_time, self.by_count = Breakdown(), Breakdown()
         grid = QGridLayout()
-        grid.addWidget(label("By time", "dim"), 0, 0); grid.addWidget(label("By frequency", "dim"), 0, 1)
+        grid.setHorizontalSpacing(40); grid.setVerticalSpacing(8)
+        grid.setColumnStretch(0, 1); grid.setColumnStretch(1, 1)
+        grid.addWidget(label("By time", "small"), 0, 0); grid.addWidget(label("By frequency", "small"), 0, 1)
         grid.addWidget(self.by_time, 1, 0, Qt.AlignmentFlag.AlignTop)
         grid.addWidget(self.by_count, 1, 1, Qt.AlignmentFlag.AlignTop)
         box.addLayout(grid)
-        box.addSpacing(6)
-        box.addWidget(label("Suggestion", "heading"))
+        self.box.addWidget(frame)
+        frame, box = section("Suggestion")
         self.suggestion = label("", wrap=True)
         box.addWidget(self.suggestion)
         self.box.addWidget(frame)
         self.box.addStretch(1)
+        outer.addWidget(rule())
         foot = QWidget()
         self.continue_button = button("Continue this session", lambda: self.keep_going.emit(self.session.id),
                                       hint="The time since it ended is added as unresolved")
         line = row(button("Delete session…", lambda: self.delete.emit(self.session.id), "danger"), None,
                    self.continue_button, button("Done", self.done.emit, "primary"))
-        line.setContentsMargins(28, 10, 28, 14)
+        line.setContentsMargins(40, 12, 40, 16)
         foot.setLayout(line)
         outer.addWidget(foot)
 
@@ -164,12 +172,15 @@ class ReviewPage(QWidget):
         day = datetime.fromtimestamp(s.started_at / US)
         extra = " · ended unexpectedly" if s.status == "recovered" else ""
         self.sub.setText(f"{day:%A %d %B}, {hhmm(s, 0)} – {hhmm(s, s.elapsed)} · {s.mode.capitalize()}{extra}")
-        self.hero.setText(fmt_pct(m.percent))
+        for w, value in ((self.hero, m.percent), (self.adjusted, m.adjusted)):
+            w.show_score(fmt_pct(value), band(value, m.elapsed, self.settings.score_low, self.settings.score_high))
         self.hero_note.setText(
-            f"Provisional. {fmt_dur(m.unresolved)} still to review; up to {fmt_pct(m.best_case)} if it was all studying."
-            if m.provisional else "of elapsed time was focused")
+            f"Provisional. {fmt_dur(m.unresolved)} still to review; up to {fmt_pct(m.best_case)} absolute if it was all studying."
+            if m.provisional else "")
+        self.hero_note.setVisible(m.provisional)
         self.values["focused"].setText(fmt_dur(m.focused))
         self.values["elapsed"].setText(fmt_dur(m.elapsed))
+        self.values["breaks"].setText(fmt_dur(m.planned) if m.breaks else "None")
         self.values["longest"].setText(fmt_dur(m.longest))
         self.values["count"].setText(str(m.interruptions))
         while self.legend.count():
@@ -202,9 +213,9 @@ class ReviewPage(QWidget):
             self.table.clearSelection()
         else:
             self.table.selectRow(index)
-        lines = lambda items: "\n".join(items) or "None confirmed"
-        self.by_time.setText(lines(f"{n}: {fmt_dur(t)}" for n, t, _ in m.by_time[:3]))
-        self.by_count.setText(lines(f"{n}: {k}×" for n, _, k in m.by_count[:3]))
+        color = {"Phone": "phone", "Conversation": "conversation"}
+        self.by_time.show_rows([(n, t, fmt_dur(t), color.get(n, "other")) for n, t, _ in m.by_time[:5]])
+        self.by_count.show_rows([(n, k, f"{k}×", color.get(n, "other")) for n, _, k in m.by_count[:5]])
         self.suggestion.setText(suggestion(m))
         self.undo_button.setVisible(bool(self.undo_stack))
         self.add_button.setEnabled(s.elapsed >= 2 * US and not self.adding)

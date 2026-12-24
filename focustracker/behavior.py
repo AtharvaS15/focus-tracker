@@ -33,6 +33,8 @@ MIN_RATE = 7.0                        # samples a second needed to tell speech f
 SWING = 0.012                         # smallest lip movement that counts, as part of face height
 PURSED = 0.6                          # mouthPucker above this looks like a cup or a straw
 FAST_FOR = 4 * US                     # keep sampling quickly this long after the mouth moved
+PATIENCE, RECHECK = 6 * US, 3 * US    # movement that is not speech gets this long, later this long
+MOUTH_REST = 3 * US                   # and is then left alone for this long
 TURNED = 12.0                         # degrees off the screen that suggest a listener
 HOLD_TURNED, HOLD_FACING = 8 * US, 3 * US     # silence that still belongs to a conversation
 TURN_MEMORY = 4 * US                  # over how long "turned while talking" is judged
@@ -111,7 +113,9 @@ class Tuning:
 class Behavior:
     """The analyser's view of one moment."""
     since: Mapping[str, int] = field(default_factory=dict)   # active cues and their onsets
-    ended: Mapping[str, int] = field(default_factory=dict)   # when recent cues really stopped
+    # When recent cues really stopped. A cue in both is only held, in case it goes on:
+    # what was seen of it ends here, and the holding time is no evidence.
+    ended: Mapping[str, int] = field(default_factory=dict)
     present: bool = False             # head bowed out of sight, body still there
     fast: bool = False                # wants more samples a second
     down: float | None = None         # degrees below the baseline
@@ -210,11 +214,55 @@ def speech_score(window: list[tuple[int, FaceReading]]) -> tuple[float | None, l
 
 class BehaviorAnalyzer:
     def __init__(self, tuning: Tuning = Tuning(), baseline: Baseline | None = None):
-        self.tuning = tuning              # both may be replaced from the UI thread at any time
-        self.baseline = baseline
-        self.second: tuple[float, float] | None = None    # second screen: (down, side) from the baseline
+        # The UI thread may replace the tuning and the screens at any time. The analysing
+        # thread takes both screens in one step and then forgets where the head pointed.
+        self._tuning = tuning
+        self._screens: tuple[Baseline | None, tuple[float, float] | None] = (baseline, None)
+        self._moved = self._restart = False
         self.ignore_facing_speech = False     # "I am reading aloud", for this session
         self.reset()
+
+    @property
+    def tuning(self) -> Tuning:
+        return self._tuning
+
+    @tuning.setter
+    def tuning(self, new: Tuning) -> None:
+        old, self._tuning = self._tuning, new
+        if new.second_screen != old.second_screen:
+            self._moved = True
+
+    @property
+    def baseline(self) -> Baseline | None:
+        return self._screens[0]
+
+    @baseline.setter
+    def baseline(self, new: Baseline | None) -> None:
+        self.set_screens(new, self._screens[1])
+
+    @property
+    def second(self) -> tuple[float, float] | None:
+        """The second screen: degrees (down, side) from the baseline."""
+        return self._screens[1]
+
+    @second.setter
+    def second(self, new: tuple[float, float] | None) -> None:
+        self.set_screens(self._screens[0], new)
+
+    def set_screens(self, baseline: Baseline | None, second: tuple[float, float] | None) -> None:
+        if (baseline, second) != self._screens:
+            self._screens = (baseline, second)
+            self._moved = True
+
+    def restart(self) -> None:
+        """Another capture begins: the next reading starts from nothing."""
+        self._restart = True
+
+    def _forget_direction(self) -> None:
+        self._angles.clear()
+        self._down, self._side = Held(), Held()
+        self._down_seen = self._second_seen = None
+        self._turning, self._turned_at, self._turn_from = 0.0, None, None
 
     def reset(self) -> None:
         self._last: int | None = None
@@ -230,51 +278,64 @@ class BehaviorAnalyzer:
         self._gap: float | None = None
         self._stirs: deque = deque(maxlen=2)
         self._fast_until = 0
+        self._dull_from: int | None = None    # since when quick sampling has found no speech
+        self._mouth_rest = 0                  # no quick sampling before this
+        self._rejected = False                # this movement was already looked at in vain
+        self._rejected_turned = False
         self._speaking = False
         self._episode: int | None = None
-        self._spoke_at = 0
+        self._spoke_at = 0                    # the latest lip movement that was speech
+        self._supported = 0                   # the same, while enough of the episode was spoken
         self._spoken = self._length = 0
         self._turning = 0.0                   # recent share of time turned away, 0 to 1
+        self._turn_from: int | None = None    # when the present turn may have begun
         self._turned_at: int | None = None    # since when the episode counts as turned
         self._reported: str | None = None
 
     def update(self, t: int, reading: FaceReading | None, body: bool = False) -> Behavior:
         """One frame. `body`: an upper body is visible, with or without a face."""
-        if self._last is not None and (t <= self._last or t - self._last > STALE):
+        if self._restart or self._last is not None and (t <= self._last or t - self._last > STALE):
+            self._restart = False
             self.reset()
+        if self._moved:                   # cleared before the screens are read, so no change is missed
+            self._moved = False
+            self._forget_direction()
+        screens = self._screens
         dt = 0 if self._last is None else t - self._last
         self._last = t
-        tune, out = self.tuning, Behavior(calibrated=self.baseline is not None)
+        tune, out = self._tuning, Behavior(calibrated=screens[0] is not None)
         out.source = reading.source if reading else "none"
-        out.down, out.side = self._relative(t, reading)
-        self._posture(t, tune, out, body)
+        out.down, out.side = self._relative(t, reading, tune, screens)
+        unknown = tune.second_screen and screens[1] is None
+        self._posture(t, tune, out, body, screens[0], unknown)
         if self._second_seen is not None and out.side is None and body and t - self._second_seen <= HELD:
             self._second_seen, out.present = t, True    # turned too far to be found, body still there
         # A second screen that was never shown to the app could be in any direction.
-        out.turned = out.side is not None and out.side >= TURNED and not self._screen_unknown
+        out.turned = out.side is not None and out.side >= TURNED and not unknown
         self._speech(t, dt, tune, reading, out)
-        since = {}
-        if self._down.since is not None:
-            since["down"] = self._down.since
-        if self._side.since is not None:
-            since["side"] = self._side.since
+        since, held = {}, {}
+        for cue, state in (("down", self._down), ("side", self._side)):
+            if state.since is not None:
+                since[cue] = state.since
+                if state.falling is not None:
+                    held[cue] = state.falling
         if self._reported:
-            # Reading aloud that the user excused is not part of a later conversation.
-            since[self._reported] = (max(self._episode, self._turned_at) if self._reported == "talk"
-                                     and self.ignore_facing_speech else self._episode)
+            # Speech at the screen before the turn has its own, longer limit.
+            since[self._reported] = self._turned_at if self._reported == "talk" else self._episode
+            held[self._reported] = self._supported
         out.since = since
         out.at_second = self._second_seen is not None
         self._ended = {c: e for c, e in self._ended.items() if t - e < 20 * US and c not in since}
-        out.ended = dict(self._ended)
+        out.ended = {**self._ended, **held}
         return out
 
     # ---- posture ----
-    def _relative(self, t: int, r: FaceReading | None) -> tuple[float | None, float | None]:
-        base = self.baseline
+    def _relative(self, t: int, r: FaceReading | None, tune: Tuning, screens) -> tuple[float | None, float | None]:
+        base = screens[0]
         if base is None or r is None or r.source == "none":
             self._angles.clear()
             return None, None
-        down, side, near = self._from_screens(*self._place(r))
+        down, side, near = self._from_screens(*self._place(r, base), screens[1] if tune.second_screen else None)
         if r.pitch is not None and down >= 8:     # a bowed head with lowered eyes; eyes alone prove nothing
             down += min(8.0, 16 * max(0.0, r.eyes - base.eyes))
         self._angles.append((t, down, side, near))
@@ -284,22 +345,19 @@ class BehaviorAnalyzer:
         self._second_seen = t if near >= 0.6 and side < TURNED else None
         return down, side
 
-    @property
-    def _screen_unknown(self) -> bool:
-        return self.tuning.second_screen and self.second is None
-
-    def _place(self, r: FaceReading) -> tuple[float | None, float]:
+    @staticmethod
+    def _place(r: FaceReading, base: Baseline) -> tuple[float | None, float]:
         """Degrees below and beside the main screen; below is None if it cannot be told."""
-        base = self.baseline
         if r.pitch is not None:
             return r.pitch - base.pitch, r.yaw - base.yaw
         side = NOSE_TO_YAW * (r.nose - base.nose)
         return EAR_TO_PITCH * (base.ear - r.ear) if abs(side) < KEYPOINT_PITCH_MAX_YAW else None, side
 
-    def _from_screens(self, down: float | None, side: float) -> tuple[float, float, float]:
+    @staticmethod
+    def _from_screens(down: float | None, side: float, second) -> tuple[float, float, float]:
         """Degrees below and beside the nearest point on the line between both screens,
         and where on it that point is: 0 is the main screen, 1 the second."""
-        d2, s2 = self.second if self.tuning.second_screen and self.second else (0.0, 0.0)
+        d2, s2 = second or (0.0, 0.0)
         if down is None:                  # turned too far to judge the tilt: assume none
             near = min(1.0, max(0.0, side / s2)) if abs(s2) > 5 else 0.0
             return 0.0, abs(side - near * s2), near
@@ -310,9 +368,10 @@ class BehaviorAnalyzer:
     def locate(self, readings: list[FaceReading], steady: float = 6.0) -> tuple[float, float] | None:
         """Where a few seconds of looking at another screen point, or None if the face
         was mostly not found or not still. Works on turned faces the mesh cannot follow."""
-        if self.baseline is None:
+        base = self.baseline
+        if base is None:
             return None
-        found = [self._place(r) for r in readings if r.source != "none"]
+        found = [self._place(r, base) for r in readings if r.source != "none"]
         if len(found) < 6 or len(found) < 0.6 * len(readings):
             return None
         tilts = [d for d, _ in found if d is not None] or [0.0]
@@ -320,9 +379,9 @@ class BehaviorAnalyzer:
         off = sorted(max(abs((down if d is None else d) - down), abs(s - side)) for d, s in found)
         return None if off[int(0.8 * (len(off) - 1))] > steady else (round(down, 1), round(side, 1))
 
-    def _posture(self, t: int, tune: Tuning, out: Behavior, body: bool) -> None:
+    def _posture(self, t: int, tune: Tuning, out: Behavior, body: bool, base, unknown: bool) -> None:
         down, side = out.down, out.side
-        if not tune.posture or tune.paper or self.baseline is None:
+        if not tune.posture or tune.paper or base is None:
             self._down, self._down_seen = Held(), None
         else:
             leave = 0.67 * tune.down_angle
@@ -333,7 +392,7 @@ class BehaviorAnalyzer:
                 # The head went down and out of the detector's reach, but the body stayed.
                 down, out.present = tune.down_angle, True
             self._step(self._down, "down", t, down, tune.down_angle, leave)
-        if not (tune.posture and tune.side) or self.baseline is None or self._screen_unknown:
+        if not (tune.posture and tune.side) or base is None or unknown:      # unknown: the second screen
             self._side = Held()
         else:
             self._step(self._side, "side", t, side, tune.side_angle, 0.72 * tune.side_angle)
@@ -344,6 +403,25 @@ class BehaviorAnalyzer:
             self._ended[name] = end
 
     # ---- speech ----
+    def _wants_quick(self, t: int, mouth: bool, turned: bool) -> bool:
+        """Quick sampling is expensive. Speech keeps it. Other movement, such as chewing,
+        gets a fair look and is then only checked now and then, unless the head turns
+        away or back, since that is when a conversation is likely to start."""
+        if not mouth or self._speaking or self._episode is not None or t >= self._fast_until:
+            self._dull_from, self._mouth_rest, self._rejected = None, 0, False
+            return mouth and (self._speaking or self._episode is not None)
+        if t < self._mouth_rest:
+            if turned == self._rejected_turned:
+                return False
+            self._mouth_rest, self._rejected = 0, False
+        if self._dull_from is None:
+            self._dull_from = t
+        elif t - self._dull_from >= (RECHECK if self._rejected else PATIENCE):
+            self._dull_from, self._mouth_rest = None, t + MOUTH_REST
+            self._rejected, self._rejected_turned = True, turned
+            return False
+        return True
+
     def _speech(self, t: int, dt: int, tune: Tuning, r: FaceReading | None, out: Behavior) -> None:
         if not tune.speech:
             if self._episode is not None or self._mouth:
@@ -360,7 +438,6 @@ class BehaviorAnalyzer:
         # At the slow rate two lip movements close together are reason to look closer.
         if len(self._stirs) == 2 and t - self._stirs[0] <= 2 * US:
             self._fast_until = t + FAST_FOR
-        out.fast = gap is not None and (t < self._fast_until or self._episode is not None)
         # Judge only the recent, densely sampled part.
         dense = []
         for item in reversed(self._mouth):
@@ -376,6 +453,7 @@ class BehaviorAnalyzer:
         was = self._speaking
         self._speaking = score is not None and score >= (0.6 * enter if was else enter)
         out.speaking = self._speaking
+        out.fast = self._wants_quick(t, gap is not None, out.turned)
         if self._speaking:
             self._spoke_at = max(self._spoke_at, points[-1][0])
             if self._episode is None:
@@ -383,15 +461,21 @@ class BehaviorAnalyzer:
                 self._episode = min(self._episode, points[0][0])
                 self._spoken = t - self._episode
                 self._length = self._spoken
+                self._supported = self._episode
                 self._turning, self._turned_at = float(out.turned), self._episode if out.turned else None
+                self._turn_from = self._turned_at
         if self._episode is None:
             return
         if was or not self._speaking:
             self._length += dt
             self._spoken += dt if self._speaking else 0
             self._turning += (out.turned - self._turning) * min(1.0, dt / TURN_MEMORY)
-        if self._turned_at is None and self._turning >= 0.6:
-            self._turned_at = t - TURN_MEMORY // 2
+        if out.turned and self._turn_from is None:
+            self._turn_from = t
+        elif not out.turned and self._turning < 0.3:
+            self._turn_from = None
+        if self._turned_at is None and self._turning >= 0.6 and self._turn_from is not None:
+            self._turned_at = max(self._episode, self._turn_from, t - TURN_MEMORY)
         elif self._turned_at is not None and self._turning < 0.3:
             self._turned_at = None
         turned = self._turned_at is not None
@@ -400,7 +484,10 @@ class BehaviorAnalyzer:
                 self._ended[self._reported] = self._spoke_at
             self._episode = self._reported = None
             return
-        if self._reported or self._spoken >= SPOKEN_SHARE * self._length:
+        enough = self._spoken >= SPOKEN_SHARE * self._length
+        if enough:
+            self._supported = self._spoke_at
+        if self._reported or enough:
             self._reported = None if (not turned and self.ignore_facing_speech) else "talk" if turned else "speech"
 
 

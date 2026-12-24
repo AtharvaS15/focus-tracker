@@ -21,6 +21,8 @@ class Detection:
     behavior: Behavior | None = None      # filled in by Interpreter.behave
     face_confidence: float | None = None  # only when BlazeFace ran by itself
     ms: dict[str, float] = field(default_factory=dict)    # measured model time
+    stamp: int = 0                        # when the session received it, clock microseconds
+    others: list[tuple[str, Box, float]] = field(default_factory=list) # other kinds of object, for display only
 
 
 def _iou(a: Box, b: Box) -> float:

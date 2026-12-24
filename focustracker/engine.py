@@ -16,6 +16,8 @@ Rules
 * An interruption closes at the first clear instant once every cue has been clear
   for ``return`` (inclusive). A shorter clear spell does not split it.
 * A manual pause closes only through a manual resume.
+* A behavioural cue may be held for a while after it stops, in case it goes on. The
+  holding time never counts towards its limit.
 * Missing observations open an unresolved interruption from the last good one.
 * A label covers only time that was known when it was given. If the camera stops
   reporting during a labelled interruption, the labelled part ends there and an
@@ -65,6 +67,7 @@ class Engine:
         self.earliest = start         # no cue may count from before this
         self.quiet = start            # when the most recent cue ended
         self.onset: dict[str, int | None] = dict.fromkeys(CUES)
+        self.support: dict[str, int] = {}     # held cues: the last instant they were seen
         self.suppressed: set[str] = set()
         self.clear_since: int | None = None
         self.revision = 0             # bumped whenever intervals change
@@ -76,7 +79,9 @@ class Engine:
     def observe(self, t: int, face: bool, phone: bool, since: Mapping[str, int] = {},
                 ended: Mapping[str, int] = {}) -> None:
         """`since` holds the behavioural cues active now and when each began; `ended`
-        tells when recent ones really stopped, as smoothing reports both late."""
+        tells when recent ones really stopped, as smoothing reports both late. A cue in
+        both is held in case it goes on: it still prevents a return, but only the time
+        up to `ended` counts towards its limit."""
         if not self.camera or self.finished or t < self.t:
             return
         self._advance(t)
@@ -90,10 +95,15 @@ class Engine:
             now["away"] = t
         if phone:
             now["phone"] = t
+        self.support = {c: ended[c] for c in now if c in BEHAVIOURS and c in ended}
         for cue, began in self.onset.items():
             if cue in now:
+                start = min(t, max(now[cue], self.earliest))
                 if began is None:
-                    self.onset[cue] = min(t, max(now[cue], self.earliest))
+                    self.onset[cue] = start
+                elif cue in BEHAVIOURS and start > began:   # it ended and began again unobserved
+                    self.onset[cue] = start
+                    self.suppressed.discard(cue)
             elif began is not None:
                 self.onset[cue] = None
                 self.suppressed.discard(cue)
@@ -239,16 +249,20 @@ class Engine:
         """A cue that is building up but has not qualified: (cue, how long)."""
         if self.open or not self.camera or self.lost:
             return None
-        found = [(t - s, c) for c, s in self.onset.items()
+        found = [(self._seen_for(c, t), c) for c, s in self.onset.items()
                  if s is not None and c not in self.suppressed]
         return (max(found)[1], max(found)[0]) if found else None
 
     def progress(self, t: int) -> list[tuple[str, int, int, bool]]:
         """Every active cue: (name, how long, limit, silenced by the user)."""
-        return [(c, t - s, getattr(self.cfg, c), c in self.suppressed)
+        return [(c, self._seen_for(c, t), getattr(self.cfg, c), c in self.suppressed)
                 for c, s in self.onset.items() if s is not None]
 
     # ---- internals ----------------------------------------------------------
+    def _seen_for(self, cue: str, t: int) -> int:
+        """How much of an active cue there is evidence for."""
+        return max(0, min(t, self.support.get(cue, t)) - self.onset[cue])
+
     def _act(self, t: int) -> int:
         t = max(t, self.t)
         if not self.finished:
@@ -270,7 +284,7 @@ class Engine:
         for cue, since in self.onset.items():
             if since is None or cue in self.suppressed:
                 continue
-            if t - since >= getattr(self.cfg, cue):
+            if self._seen_for(cue, t) >= getattr(self.cfg, cue):
                 start = max(since, self.floor)
                 if self.open is None:
                     self._open(start, cue)
@@ -310,6 +324,7 @@ class Engine:
 
     def _reset_cues(self, keep_signal: bool = False) -> None:
         self.onset = dict.fromkeys(CUES)
+        self.support = {}
         self.suppressed &= {"signal"} if keep_signal else set()
         self.clear_since = None
         self._state = None

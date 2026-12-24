@@ -149,7 +149,7 @@ class LiveSession:
             return
         t = self.now()
         changed = self.engine.revision != self._saved_revision
-        due = t - self._saved_at >= SAVE_EVERY
+        due = t - self._saved_at >= SAVE_EVERY - US // 10     # ticks come a little early or late
         if not (force or due or (changed and not self.save_error)):
             return                            # after a failure, retry only every few seconds
         self.session.elapsed = max(t, self.session.elapsed)

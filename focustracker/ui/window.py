@@ -5,7 +5,8 @@ import sqlite3
 from math import dist
 from pathlib import Path
 
-from PySide6.QtCore import QEvent, QObject, QStandardPaths, QTimer
+from PySide6.QtCore import QEvent, QObject, QStandardPaths, Qt, QTimer
+from PySide6.QtGui import QGuiApplication, QKeySequence, QShortcut
 from PySide6.QtWidgets import (QApplication, QFileDialog, QMainWindow, QMessageBox, QStackedWidget,
                                QVBoxLayout, QWidget)
 
@@ -21,11 +22,12 @@ from .camera import CameraLink
 from .diagnostics import DiagnosticsWindow
 from .pages import HistoryPage, PreferencesPage, SetupPage, StartPage
 from .review import ReviewPage
-from .timer import TimerWindow
-from .widgets import card, label
+from .timer import LARGE, PENDING_SHOWN, TimerWindow, onto_screen, read_place
+from .widgets import label
 
 CONTINUE_WITHIN = 12 * 3600 * US
 EXIT_WAIT_S = 3.0
+IDLE_MS = 60_000                          # without a session there is nothing to update
 
 
 class FocusApp(QObject):
@@ -44,31 +46,39 @@ class FocusApp(QObject):
         self.recent_detections: list = []
         self.allow_sleep_again = lambda: None
 
-        self.main = QMainWindow()
+        self.main = QMainWindow(None, Qt.WindowType.Window | Qt.WindowType.ExpandedClientAreaHint
+                                | Qt.WindowType.NoTitleBarBackgroundHint)
         self.main.setWindowTitle("Focus Tracker")
-        self.main.resize(780, 700)
         self.main.setMinimumSize(660, 560)
+        self.main.resize(LARGE.usual)
         holder, self.stack = QWidget(), QStackedWidget()
         box = QVBoxLayout(holder)
         box.setContentsMargins(0, 0, 0, 0)
         box.setSpacing(0)
         if self.link.simulated:
-            banner, inner = card("notice", 10)
-            inner.addWidget(label("Simulated data. The camera is not used, and nothing here is saved to your history."))
+            banner = label("Simulated data. The camera is not used, and nothing here is saved to your history.", "small")
+            banner.setAlignment(Qt.AlignmentFlag.AlignCenter)
+            banner.setContentsMargins(0, 8, 0, 0)
             box.addWidget(banner)
-        self.camera_banner, inner = card("notice", 10)      # outside a session, where no timer shows it
+        self.camera_banner = QWidget()        # outside a session, where no timer shows it
+        inner = QVBoxLayout(self.camera_banner)
+        inner.setContentsMargins(40, 12, 40, 0)
         self.camera_banner_text = label("", wrap=True)
         inner.addWidget(self.camera_banner_text)
         self.camera_banner.hide()
         box.addWidget(self.camera_banner)
         box.addWidget(self.stack)
         self.main.setCentralWidget(holder)
-        self.start, self.setup = StartPage(), SetupPage(self.link, self.settings, self.save_settings)
-        self.review, self.history = ReviewPage(self.store), HistoryPage()
+        self.start, self.setup = StartPage(self.settings, self.save_settings), SetupPage(self.link, self.settings, self.save_settings)
+        self.review, self.history = ReviewPage(self.store, self.settings), HistoryPage(self.settings)
         self.preferences = PreferencesPage(self.settings, self.save_settings, folder)
         for page in (self.start, self.setup, self.review, self.history, self.preferences):
             self.stack.addWidget(page)
-        self.timer = TimerWindow(self.link.simulated)
+        self.timer = TimerWindow(self.link, self.settings)
+        self.timer.is_paced = lambda: self.pulse.isActive()
+        self.timer.on_stale = self._tick
+        self.timer.viewing.connect(self.link.set_view)
+        self.timer.changed.connect(self.save_settings)
         self.timer.on_close = self._timer_closed
         self.diagnostics = DiagnosticsWindow(self.settings, self.link)
         self.diagnostics.closed.connect(lambda: self.preferences.switches["diagnostics"].setChecked(False))
@@ -76,7 +86,7 @@ class FocusApp(QObject):
 
         self.start.begin.connect(self.begin)
         self.start.history.connect(self.show_history)
-        self.start.preferences.connect(lambda: self.stack.setCurrentWidget(self.preferences))
+        self.start.preferences.connect(self.show_preferences)
         self.start.review.connect(self.open_session)
         self.start.carry_on.connect(self.carry_on)
         self.setup.back.connect(self._leave_setup)
@@ -111,14 +121,19 @@ class FocusApp(QObject):
         self.link.changed.connect(self._camera_stuck)
         self.link.changed.connect(self._diagnostics_changed)
         self.pulse = QTimer(self)
-        self.pulse.setInterval(250)
         self.pulse.timeout.connect(self._tick)
-        self.pulse.start()
+        self.pulse.start(IDLE_MS)
+        self._shown = None                    # what the timer showed, apart from the time
 
+        QShortcut(QKeySequence(Qt.Key.Key_Escape), self.main, self._back)
         app = QApplication.instance()
         app.installEventFilter(self)
         app.aboutToQuit.connect(self.shutdown)
         self._review_from = "start"
+        place = read_place(self.settings.window_place, self.main.minimumSize())
+        if place:
+            self.main.setGeometry(onto_screen(place, [s.availableGeometry() for s in QGuiApplication.screens()]))
+        self.main.installEventFilter(self)
         self.show_start()
         if recovered:
             self.start.show_recovered(recovered[0])
@@ -127,10 +142,33 @@ class FocusApp(QObject):
     def save_settings(self) -> None:
         self.settings.save(self.settings_path)
 
+    def _back(self) -> None:
+        """Escape leaves a page the way its Back button does."""
+        page = self.stack.currentWidget()
+        if page is self.setup:
+            self._leave_setup()
+        elif page is self.review:
+            self._review_done()
+        elif page is not self.start:
+            self.show_start()
+
+    def _remember_main(self) -> None:
+        """The pages and the large timer share one place, so that they feel like one window."""
+        if self.main.isVisible() and not self.main.windowState() & (Qt.WindowState.WindowFullScreen
+                                                                    | Qt.WindowState.WindowMaximized):
+            g = self.main.geometry()
+            self.settings.window_place = dict(x=g.x(), y=g.y(), w=g.width(), h=g.height())
+            self.save_settings()
+
     def show_start(self) -> None:
+        self.start.sync()
         self.start.show_week(weighted([self.store.summary(s) for s in self.store.recent(7)]))
         self.stack.setCurrentWidget(self.start)
         self.start.goal.setFocus()
+
+    def show_preferences(self) -> None:
+        self.preferences.sync()
+        self.stack.setCurrentWidget(self.preferences)
 
     def show_history(self) -> None:
         self.history.load(self.store)
@@ -154,6 +192,7 @@ class FocusApp(QObject):
 
     def _leave_setup(self) -> None:
         self.link.stop()
+        self.setup.leave()
         self.show_start()
 
     # ---- session ----
@@ -174,6 +213,7 @@ class FocusApp(QObject):
             self.setup.settle_posture()
         self.link.interpreter.behavior.ignore_facing_speech = False
         self.link.set_preview(False)
+        self.setup.leave()
         self._run(lambda: LiveSession.begin(self.store, self.settings, *self.plan, mode))
 
     def carry_on(self, session_id: str) -> None:
@@ -194,8 +234,10 @@ class FocusApp(QObject):
         self.live = live
         self.recent_detections = []
         self.allow_sleep_again = mac.prevent_app_nap()
+        self._remember_main()
         self.timer.open_for(live.session, self.settings.always_on_top)
         self._refresh()
+        self._plan_pulse()
         self.main.hide()
 
     def finish(self) -> bool:
@@ -210,11 +252,19 @@ class FocusApp(QObject):
             self._refresh()                   # shows the problem and a way to retry
             return False
         self.live = None
+        self.recent_detections = []
         self.allow_sleep_again()
+        self.timer.remember_place()
+        self.save_settings()
+        large = None if self.timer.compact else read_place(self.settings.window_place, self.main.minimumSize())
         self.timer.hide()
+        if self.timer.isFullScreen():
+            self.timer.setWindowState(Qt.WindowState.WindowNoState)
         if not self.quitting:
             self.stack.setCurrentWidget(self.start)
             self.open_session(session.id)
+            if large:
+                self.main.setGeometry(onto_screen(large, [s.availableGeometry() for s in QGuiApplication.screens()]))
             self.main.show()
             self.main.raise_()
         return True
@@ -242,7 +292,7 @@ class FocusApp(QObject):
         if self.live and not self.live.engine.finished:
             if not self.live.engine.camera:
                 self.live.act("camera_on")
-            self.link.start(preview=False)
+            self.link.start(preview=self.timer.watching())
             self._refresh()
 
     def go_manual(self) -> None:
@@ -279,7 +329,7 @@ class FocusApp(QObject):
             self.link.set_second(place)       # it was the second screen that moved
             self.save_settings()
         else:
-            self._learn_posture(6)
+            self._learn_posture(2)
         self.timer.dismissed.add(interval_id)
         self.label_interval(interval_id, STUDYING, None)
 
@@ -295,11 +345,14 @@ class FocusApp(QObject):
         self.timer.dismissed.add(interval_id)
         self.label_interval(interval_id, STUDYING, None)
 
-    def _recent_readings(self, samples: int = 6) -> list:
-        return [d.reading for d in self.recent_detections[-samples:] if d.reading]
+    def _recent_readings(self, seconds: float = 2, least: int = 6) -> list:
+        """The readings of the last seconds, but not fewer than `least`."""
+        found = self.recent_detections
+        early = found[-1].stamp - int(seconds * US) if found else 0
+        return [d.reading for i, d in enumerate(found) if (d.stamp > early or i >= len(found) - least) and d.reading]
 
-    def _learn_posture(self, samples: int) -> None:
-        recent = self._recent_readings(samples)
+    def _learn_posture(self, seconds: float) -> None:
+        recent = self._recent_readings(seconds)
         posture = Baseline.learn(recent, self.link.interpreter.behavior.baseline) if len(recent) >= 6 else None
         if posture:
             self.link.set_posture(posture)
@@ -307,11 +360,16 @@ class FocusApp(QObject):
 
     def _observed(self, stamp, face, phone, detection) -> None:
         if self.live:
-            self.recent_detections = self.recent_detections[-29:] + [detection]
+            detection.stamp = stamp
+            self.recent_detections.append(detection)
+            del self.recent_detections[:-30]
             if self.settings.watch_posture and self.link.interpreter.behavior.baseline is None:
-                self._learn_posture(9)        # Start was pressed before a steady look at the screen
+                self._learn_posture(3)        # Start was pressed before a steady look at the screen
             self.live.observe(stamp, face, phone, detection.behavior)
-        if self.settings.diagnostics:
+            if self._state() != self._shown:
+                self._refresh()
+            self.timer.show_sample(detection)
+        if self.settings.diagnostics and self.diagnostics.isVisible():
             self.diagnostics.show_sample(stamp, face, phone, detection, self.live)
 
     def _diagnostics_changed(self, *_) -> None:
@@ -326,9 +384,25 @@ class FocusApp(QObject):
         if self.live:
             self.live.tick()
             self._refresh()
+        self._plan_pulse()
+
+    def _plan_pulse(self) -> None:
+        """The clock shows seconds, so it is updated once a second, just after the second
+        changed. Everything else is shown when it happens; see _observed."""
+        if self.pulse.isActive():
+            self.pulse.setInterval(1060 - self.live.now() // 1000 % 1000 if self.live else IDLE_MS)
+
+    def _state(self):
+        """What the timer shows besides times."""
+        e = self.live.engine
+        cue = e.pending(self.live.now())
+        return e.revision, e.status, e.lost, e.clear_since is None, cue and cue[1] >= PENDING_SHOWN and cue[0]
 
     def _refresh(self) -> None:
         if self.live:
+            e = self.live.engine
+            self.link.set_idle(e.latched and not e.finished)
+            self._shown = self._state()
             self.timer.refresh(self.live, self.link)
 
     def _pinned(self, on: bool) -> None:
@@ -382,9 +456,15 @@ class FocusApp(QObject):
                 QMessageBox.warning(self.main, "Export failed", str(e))
 
     # ---- leaving ----
-    def eventFilter(self, _obj, event) -> bool:
-        if event.type() == QEvent.Type.Quit:
+    def eventFilter(self, obj, event) -> bool:
+        kind = event.type()
+        if kind == QEvent.Type.Quit:
             self.quitting = True
+        elif obj is self.main:
+            if kind == QEvent.Type.Close:
+                self._remember_main()
+            elif kind == QEvent.Type.Show and QGuiApplication.platformName() == "cocoa":
+                mac.black_title_bar(self.main.winId())
         return False
 
     def shutdown(self) -> None:

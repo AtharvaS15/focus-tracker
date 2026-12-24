@@ -13,7 +13,8 @@ from .model import US
 LIMITS = {"away_s": (1, 600), "phone_s": (1, 600), "clear_s": (1, 120),
           "samples_per_s": (1, 10), "phone_confidence": (0.2, 0.9),
           "down_s": (3, 600), "side_s": (3, 600), "talk_s": (5, 600),
-          "down_angle": (8, 45), "side_angle": (12, 60), "speech_sensitivity": (0.2, 0.8)}
+          "down_angle": (8, 45), "side_angle": (12, 60), "speech_sensitivity": (0.2, 0.8),
+          "score_low": (1, 99), "score_high": (1, 100)}
 FACING = 2.5                          # speech while facing the screen needs this much longer
 
 
@@ -40,6 +41,14 @@ class Settings:
     # with a second screen its two angles from the baseline
     always_on_top: bool = True
     camera_uid: str = ""
+    compact: bool = False             # the timer as a small floating window
+    tenths: bool = True               # show tenths of a second
+    annotations: bool = True          # draw what was recognised onto the live picture
+    metric: str = "absolute"          # or "adjusted": which score the timer shows
+    score_low: float = 50             # below this the score is red
+    score_high: float = 75            # from here on it is green
+    window_place: dict = field(default_factory=dict)      # x, y, w, h
+    compact_place: dict = field(default_factory=dict)
 
     def thresholds(self) -> Thresholds:
         return Thresholds(int(self.away_s * US), int(self.phone_s * US), int(self.clear_s * US),

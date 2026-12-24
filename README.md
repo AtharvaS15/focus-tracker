@@ -13,7 +13,29 @@ bash test.sh         # all tests; no camera, no network
 
 After setup you can also double-click `Focus Tracker.app`. It points at this folder, so run `setup.sh` again if you move it. macOS may ask once to let it read the Downloads folder.
 
+## The stopwatch
+
+The large number is your focused time. Under it are elapsed time and your score. The digits are always white and keep their places, also beyond ten and a hundred hours.
+
+| Key | In the timer |
+|---|---|
+| Space or P | Pause or resume |
+| ⌘↩ | Finish |
+| M | Compact timer and back |
+| C | Open or close the camera view |
+| A | Outlines and names on the picture |
+| S | Absolute or adjusted score (or click the score) |
+| F, Esc | Full screen, leave it |
+| D | Diagnostics |
+
+- **Compact timer:** a small window without a title bar. Drag it anywhere, resize it at the edges, pin it above other windows. Each shape keeps its own size and place; if its monitor is gone, it opens on one that is there.
+- **Camera view:** the small arrow under the time opens the picture beneath it, in the same window, and closes it to exactly the size it had. If there is no room below, the window moves up while the view is open. It shows what the detectors actually returned, how far each cue is (“7 of 10 s”) and why the timer runs or waits. Solid outlines count; dashed ones, such as a cup, a laptop or a phone at rest, are information only and never change your time. Detection is the same whether the view is open or closed. The extra object names are looked up every 2 s, only while the view and its annotations are on.
+- **Questions about a pause** open under the time. They never take the keyboard from another app, and you can leave them for the report.
+
+**Two scores.** Absolute is focused ÷ elapsed. Adjusted is focused ÷ (elapsed − planned breaks). Only time labelled “Planned break” is left out; time still to review is not. With nothing left to divide by, the score is “–”. Below 50% is red, from 50% yellow, from 75% green; you can move both limits in Preferences. In the first five minutes the score is white.
+
 ## How time is counted
+
 
 - **Focused = elapsed − everything not labelled “Still studying”.** Elapsed includes breaks. Eight hours in 11 h 30 min is 69.6%.
 - An interruption starts when its cue began: no face for 15 s, a phone in the working area for 10 s, or one of the head and mouth cues below. It ends at the first clear moment once 5 s have been clear. A cue lasting exactly the limit counts. Change the limits in Preferences.
@@ -28,7 +50,7 @@ After setup you can also double-click `Focus Tracker.app`. It points at this fol
 - Editing an interruption over another trims the other one, so no time is counted twice. Undo is available until you leave the page.
 - Seven-day totals pool focused and elapsed time over sessions that *started* in the last seven calendar days.
 
-- Time without observations confirms nothing: neither a cue nor a return, whether the camera failed, the Mac slept or a reading came late.
+- A cue is confirmed only by pictures that show it. Time without observations confirms nothing: neither a cue nor a return, whether the camera failed, the Mac slept or a reading came late.
 
 ## Head posture and conversations
 
@@ -52,7 +74,7 @@ After setup you can also double-click `Focus Tracker.app`. It points at this fol
 
 ## Privacy
 
-- The camera starts only when you press **Turn on camera**. It is released on Stop camera, Finish, closing the timer, and quitting, before anything is saved. macOS capture calls cannot be interrupted, so the app shows “Camera is closing” until the release is confirmed and never opens a second camera meanwhile. If a call hangs, the app tells you; quitting then ends the process, which releases the camera.
+- The camera starts only when you press **Turn on camera**. Its release is ordered first on Stop camera, Finish, closing the timer and quitting; a finished session is saved while the release is being confirmed. macOS capture calls cannot be interrupted, so the app shows “Camera is closing” until the release is confirmed and never opens a second camera meanwhile. If a call hangs, the app tells you; quitting then ends the process, which releases the camera.
 - Frames are analysed in memory and dropped. Face landmarks are reduced at once to a few numbers (angles, lip opening), of which at most a few seconds are held in memory. Calibration stores five numbers, two more for a second screen, and which camera they belong to; they describe a posture, not a person. There is no recording, microphone or screen capture, identity recognition or network code.
 - **MediaPipe is pinned to 0.10.33 on purpose.** Version 0.10.35 and the later releases checked contain a Google usage-metrics uploader. `setup.sh` fails if the installed library contains it. Do not upgrade without checking.
 - MediaPipe declares a microphone library (`sounddevice`) for its audio features. The app blocks it from loading.
@@ -64,7 +86,7 @@ After setup you can also double-click `Focus Tracker.app`. It points at this fol
 | Models | `models/` |
 | Packages | `.venv/` |
 
-Deleting a session overwrites its content in the database file. Backups such as Time Machine are outside the app's control. CSV exports leave out goals and notes unless you choose to include them.
+Deleting a session overwrites its content in the database file. Backups such as Time Machine are outside the app's control. CSV exports have a last column, `adjusted_pct`. They leave out goals and notes unless you choose to include them.
 
 ## Components
 
@@ -84,16 +106,18 @@ Model checksums are in `scripts/models.tsv`. The object model's label list is ch
 
 ## Cost
 
-Measured with `scripts/benchmark.py` on an Apple M4 with 1280×720 pictures at 3 observations a second, as a share of **one** core:
+Share of **one** core on an Apple M4 on battery with Low Power Mode, 1280×720 pictures, 3 observations a second. Median of three runs of `benchmarks/run.py`, tag v0.3-benchmark-baseline against this version. Differences under about 15% are within the variation between runs.
 
 | Situation | Before | Now |
 |---|---|---|
-| Studying quietly | 14.6% | 10.9% |
-| Mouth moving | 14.4% | 28.2% |
-| Phone being used in view | 14.6% | 15.6% |
-| Peak memory of the benchmark | 315 MB | 361 MB |
+| Studying quietly | 11.7% | 11.1% |
+| Clearly visible phone | 15.1% | 15.5% |
+| Something the detector only half takes for a phone | 16.8% | 11.6% |
+| Mouth moving | 26.8% | 28.4% |
 
-Face Landmarker contains the BlazeFace model used before, so it replaces that step. BlazeFace runs separately only when the mesh finds nothing, during camera setup and in diagnostics. The object model runs on every other observation until a phone that is not resting appears. The face is analysed about ten times a second only while the mouth moves. These figures leave out the camera driver and the window. Battery use was not measured.
+The face mesh runs on every observation, the object model on every other one until a possible phone appears. Moving lips are looked at about ten times a second; if six seconds of that do not look like speech, it rests between short checks. Over ten minutes of chewing this is 7 instead of 11 looks a second. The price: a conversation that begins right after chewing is noticed after about 15 s instead of 11 s.
+
+The window by itself costs about 1.5 to 2.5% while the tenths run (0.7% before, without tenths), about 1% or less without them, 4% with the camera view open and 0.3% when hidden. Turn off “Show tenths of a second” in Preferences to save the difference. These figures leave out the camera driver. Battery use was not measured. Results are in `benchmarks/results/v0.5/`.
 
 ## Known limits
 
@@ -112,4 +136,4 @@ Face Landmarker contains the BlazeFace model used before, so it replaces that st
 
 ## Code
 
-`engine.py` (timing rules), `accounting.py` (totals), `timeline.py` (corrections), `live.py` (clocks, sleep, saving), `cues.py` (detections to cues), `behavior.py` (posture and speech), `vision.py` (camera and models), `store.py` (SQLite, CSV), `ui/`. `replay.py` uses the same engine and accounting as the app.
+`engine.py` (timing rules), `accounting.py` (totals), `timeline.py` (corrections), `live.py` (clocks, sleep, saving), `cues.py` (detections to cues), `behavior.py` (posture and speech), `vision.py` (camera and models), `explain.py` (why the timer runs or waits), `store.py` (SQLite, CSV), `ui/`. `scripts/screenshots.py FOLDER` draws every screen with simulated data; the current ones are in `screenshots/`. `replay.py` uses the same engine and accounting as the app.
