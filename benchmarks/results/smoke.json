@@ -1,0 +1,55 @@
+{
+  "params": {
+    "hours": 1,
+    "no_render": true
+  },
+  "macOS": "27.2.1",
+  "machine": "arm64",
+  "hardware": [
+    "sysctl unavailable"
+  ],
+  "python": "3.12.13",
+  "source_sha256": "afa18aaab4c822c2b0cab46f615eb6a28605e28a7555a7f5a8b19584d9452362",
+  "packages": {
+    "numpy": "2.5.5",
+    "mediapipe": "0.10.33",
+    "opencv-contrib-python": "5.1.0.95",
+    "PySide6_Essentials": "6.12.1"
+  },
+  "results": {
+    "wall_s": 0.6599514170084149,
+    "cpu_s": 0.608948,
+    "observations": 10801,
+    "timer_ticks": 14401,
+    "extra_mouth_frames": 225,
+    "snapshots": [
+      {
+        "hour": 0,
+        "events": 0,
+        "focused_s": 0.0,
+        "cpu_s": 0.01,
+        "peak_MiB": 127.391,
+        "rss_MiB": 127.406,
+        "threads": 3,
+        "switches": 461
+      },
+      {
+        "hour": 1,
+        "events": 13,
+        "focused_s": 3334.083334,
+        "cpu_s": 0.609,
+        "peak_MiB": 127.547,
+        "rss_MiB": 127.547,
+        "threads": 3,
+        "switches": 2723
+      }
+    ],
+    "saves_after_begin": 722,
+    "event_rewrites": 27,
+    "max_waiting": 3,
+    "max_mouth": 31,
+    "max_angles": 7,
+    "history_count": 13,
+    "review_score": "92.6%"
+  }
+}

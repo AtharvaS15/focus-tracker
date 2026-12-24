@@ -1,0 +1,484 @@
+{
+  "params": {
+    "n": 100,
+    "soak": 1500
+  },
+  "macOS": "27.2.1",
+  "machine": "arm64",
+  "hardware": [
+    "machdep.cpu.brand_string: Apple M4",
+    "hw.memsize: 17179869184",
+    "hw.ncpu: 10",
+    "hw.perflevel0.physicalcpu: 4",
+    "hw.perflevel1.physicalcpu: 6"
+  ],
+  "python": "3.12.13",
+  "source_sha256": "afa18aaab4c822c2b0cab46f615eb6a28605e28a7555a7f5a8b19584d9452362",
+  "packages": {
+    "numpy": "2.5.5",
+    "mediapipe": "0.10.33",
+    "opencv-contrib-python": "5.1.0.95",
+    "PySide6_Essentials": "6.12.1"
+  },
+  "results": {
+    "models": {
+      "blaze_face_short_range.tflite": "b4578f35940bf5a1a655214a1cce5cab13eba73c1297cd78e1a04c2380b0152f",
+      "face_landmarker.task": "64184e229b263107bc2b804c6625db1341ff2bb731874b0bcc2fe6544e0bc9ff",
+      "efficientdet_lite0.tflite": "40338edf5ec70d43e318b0a716a84d4564cd1802759a7a07170c7e43796dbf58",
+      "same_blazeface": true
+    },
+    "before": {
+      "peak_MiB": 89.484,
+      "rss_MiB": 89.5,
+      "threads": 3,
+      "switches": 99
+    },
+    "init_s_fresh_cache": 21.546,
+    "loaded": {
+      "peak_MiB": 327.734,
+      "rss_MiB": 327.734,
+      "threads": 43,
+      "switches": 5750
+    },
+    "timings": {
+      "copy_bgr": {
+        "n": 100,
+        "mean_ms": 0.07995,
+        "median_ms": 0.06617,
+        "p95_ms": 0.16573,
+        "max_ms": 0.20562,
+        "serial_per_s": 12508.42,
+        "cpu_ms_each": 0.07881,
+        "cpu_pct_core": 98.063
+      },
+      "rgb_image": {
+        "n": 100,
+        "mean_ms": 0.20514,
+        "median_ms": 0.21165,
+        "p95_ms": 0.23938,
+        "max_ms": 0.28937,
+        "serial_per_s": 4874.7,
+        "cpu_ms_each": 0.40395,
+        "cpu_pct_core": 196.568
+      },
+      "freeze_blank": {
+        "n": 100,
+        "mean_ms": 0.0691,
+        "median_ms": 0.06888,
+        "p95_ms": 0.07009,
+        "max_ms": 0.07579,
+        "serial_per_s": 14471.45,
+        "cpu_ms_each": 0.06933,
+        "cpu_pct_core": 100.005
+      },
+      "blazeface": {
+        "n": 100,
+        "mean_ms": 1.40639,
+        "median_ms": 1.40048,
+        "p95_ms": 1.43869,
+        "max_ms": 1.9925,
+        "serial_per_s": 711.04,
+        "cpu_ms_each": 1.45898,
+        "cpu_pct_core": 103.716
+      },
+      "mesh_empty": {
+        "n": 100,
+        "mean_ms": 1.38801,
+        "median_ms": 1.38494,
+        "p95_ms": 1.41716,
+        "max_ms": 1.4785,
+        "serial_per_s": 720.46,
+        "cpu_ms_each": 1.54779,
+        "cpu_pct_core": 111.486
+      },
+      "mesh_tracked": {
+        "n": 100,
+        "mean_ms": 6.25123,
+        "median_ms": 6.14583,
+        "p95_ms": 7.0119,
+        "max_ms": 7.97046,
+        "serial_per_s": 159.97,
+        "cpu_ms_each": 6.74095,
+        "cpu_pct_core": 107.824
+      },
+      "read_mesh": {
+        "n": 1000,
+        "mean_ms": 0.06073,
+        "median_ms": 0.05988,
+        "p95_ms": 0.06421,
+        "max_ms": 0.11538,
+        "serial_per_s": 16466.69,
+        "cpu_ms_each": 0.06075,
+        "cpu_pct_core": 99.81
+      },
+      "objects": {
+        "n": 100,
+        "mean_ms": 26.28436,
+        "median_ms": 26.16631,
+        "p95_ms": 27.02725,
+        "max_ms": 27.404,
+        "serial_per_s": 38.05,
+        "cpu_ms_each": 26.7761,
+        "cpu_pct_core": 101.868
+      },
+      "face_only": {
+        "n": 100,
+        "mean_ms": 6.6734,
+        "median_ms": 6.65273,
+        "p95_ms": 6.8778,
+        "max_ms": 7.21258,
+        "serial_per_s": 149.85,
+        "cpu_ms_each": 8.31711,
+        "cpu_pct_core": 124.624
+      },
+      "empty_fallback": {
+        "n": 100,
+        "mean_ms": 3.03725,
+        "median_ms": 3.01958,
+        "p95_ms": 3.14956,
+        "max_ms": 3.51004,
+        "serial_per_s": 329.24,
+        "cpu_ms_each": 3.95493,
+        "cpu_pct_core": 130.202
+      },
+      "diagnostics_face": {
+        "n": 100,
+        "mean_ms": 8.24146,
+        "median_ms": 8.20913,
+        "p95_ms": 8.50607,
+        "max_ms": 8.81937,
+        "serial_per_s": 121.34,
+        "cpu_ms_each": 9.88827,
+        "cpu_pct_core": 119.977
+      },
+      "both": {
+        "n": 100,
+        "mean_ms": 33.46888,
+        "median_ms": 33.61331,
+        "p95_ms": 34.12,
+        "max_ms": 34.80858,
+        "serial_per_s": 29.88,
+        "cpu_ms_each": 35.95605,
+        "cpu_pct_core": 107.43
+      },
+      "both_360p": {
+        "n": 100,
+        "mean_ms": 32.61005,
+        "median_ms": 32.59044,
+        "p95_ms": 33.29435,
+        "max_ms": 34.09913,
+        "serial_per_s": 30.67,
+        "cpu_ms_each": 34.11093,
+        "cpu_pct_core": 104.601
+      }
+    },
+    "variants": {
+      "mesh_no_blend": {
+        "n": 100,
+        "mean_ms": 6.02059,
+        "median_ms": 6.00644,
+        "p95_ms": 6.13671,
+        "max_ms": 6.55613,
+        "serial_per_s": 166.1,
+        "cpu_ms_each": 6.65754,
+        "cpu_pct_core": 110.569
+      },
+      "mesh_minimal": {
+        "n": 100,
+        "mean_ms": 5.9535,
+        "median_ms": 5.93694,
+        "p95_ms": 6.10439,
+        "max_ms": 6.33971,
+        "serial_per_s": 167.97,
+        "cpu_ms_each": 6.407,
+        "cpu_pct_core": 107.61
+      }
+    },
+    "poses": [
+      {
+        "axis": "yaw",
+        "input": -45,
+        "source": "keypoints",
+        "pitch": null,
+        "yaw": null,
+        "gap": null
+      },
+      {
+        "axis": "yaw",
+        "input": -30,
+        "source": "mesh",
+        "pitch": 11.236010472879691,
+        "yaw": -22.08913649510323,
+        "gap": 0.08548152800667287
+      },
+      {
+        "axis": "yaw",
+        "input": 0,
+        "source": "mesh",
+        "pitch": 8.871626794048533,
+        "yaw": -3.4004213900357825,
+        "gap": 0.08232952043129144
+      },
+      {
+        "axis": "yaw",
+        "input": 15,
+        "source": "mesh",
+        "pitch": 7.817678578063351,
+        "yaw": 8.187792647330621,
+        "gap": 0.08204302046384805
+      },
+      {
+        "axis": "yaw",
+        "input": 30,
+        "source": "mesh",
+        "pitch": 9.99025714923471,
+        "yaw": 18.25999009203496,
+        "gap": 0.08320288594817292
+      },
+      {
+        "axis": "yaw",
+        "input": 45,
+        "source": "mesh",
+        "pitch": 9.367034694019392,
+        "yaw": 27.698344889798875,
+        "gap": 0.08570476506527995
+      },
+      {
+        "axis": "yaw",
+        "input": 60,
+        "source": "mesh",
+        "pitch": 11.290101300692289,
+        "yaw": 37.05437365312725,
+        "gap": 0.08162177903872594
+      },
+      {
+        "axis": "down",
+        "input": -20,
+        "source": "mesh",
+        "pitch": -7.311113448551226,
+        "yaw": -0.5702526438863847,
+        "gap": 0.08079394276171936
+      },
+      {
+        "axis": "down",
+        "input": 0,
+        "source": "mesh",
+        "pitch": 6.0083106016389,
+        "yaw": -0.7825442319811972,
+        "gap": 0.06661612443128431
+      },
+      {
+        "axis": "down",
+        "input": 15,
+        "source": "mesh",
+        "pitch": 17.646509124532912,
+        "yaw": -1.333950342355434,
+        "gap": 0.057162964453890096
+      },
+      {
+        "axis": "down",
+        "input": 30,
+        "source": "mesh",
+        "pitch": 32.902966068516804,
+        "yaw": -2.365155032858235,
+        "gap": 0.04829095132052909
+      },
+      {
+        "axis": "down",
+        "input": 45,
+        "source": "mesh",
+        "pitch": 41.9712687797133,
+        "yaw": -2.814770597644432,
+        "gap": 0.021885083767312956
+      },
+      {
+        "axis": "down",
+        "input": 60,
+        "source": "keypoints",
+        "pitch": null,
+        "yaw": null,
+        "gap": null
+      },
+      {
+        "axis": "jaw",
+        "input": 0,
+        "source": "mesh",
+        "pitch": 7.2484177580436775,
+        "yaw": -0.0763414448715137,
+        "gap": 0.07183145499986934
+      },
+      {
+        "axis": "jaw",
+        "input": 0.2,
+        "source": "mesh",
+        "pitch": 7.2234336444616805,
+        "yaw": -0.07522345372520839,
+        "gap": 0.08307153024501324
+      },
+      {
+        "axis": "jaw",
+        "input": 0.4,
+        "source": "mesh",
+        "pitch": 7.1517410764402305,
+        "yaw": -0.020025772941324214,
+        "gap": 0.1357264730432498
+      }
+    ],
+    "framing": [
+      {
+        "kind": "face",
+        "scale": 1,
+        "n": 20,
+        "face": 13,
+        "mesh": 13,
+        "phone": 0,
+        "held_box": 0
+      },
+      {
+        "kind": "face",
+        "scale": 0.9,
+        "n": 20,
+        "face": 0,
+        "mesh": 0,
+        "phone": 0,
+        "held_box": 0
+      },
+      {
+        "kind": "face",
+        "scale": 0.8,
+        "n": 20,
+        "face": 0,
+        "mesh": 0,
+        "phone": 0,
+        "held_box": 0
+      },
+      {
+        "kind": "face",
+        "scale": 0.7,
+        "n": 20,
+        "face": 0,
+        "mesh": 0,
+        "phone": 0,
+        "held_box": 0
+      },
+      {
+        "kind": "face",
+        "scale": 0.6,
+        "n": 20,
+        "face": 2,
+        "mesh": 0,
+        "phone": 0,
+        "held_box": 0
+      },
+      {
+        "kind": "phone",
+        "scale": 1,
+        "n": 20,
+        "face": 0,
+        "mesh": 0,
+        "phone": 4,
+        "held_box": 1
+      },
+      {
+        "kind": "phone",
+        "scale": 0.9,
+        "n": 20,
+        "face": 0,
+        "mesh": 0,
+        "phone": 20,
+        "held_box": 20
+      },
+      {
+        "kind": "phone",
+        "scale": 0.8,
+        "n": 20,
+        "face": 3,
+        "mesh": 0,
+        "phone": 7,
+        "held_box": 7
+      },
+      {
+        "kind": "phone",
+        "scale": 0.7,
+        "n": 20,
+        "face": 8,
+        "mesh": 0,
+        "phone": 0,
+        "held_box": 0
+      },
+      {
+        "kind": "phone",
+        "scale": 0.6,
+        "n": 20,
+        "face": 11,
+        "mesh": 0,
+        "phone": 1,
+        "held_box": 1
+      }
+    ],
+    "soak": [
+      {
+        "frame": 10,
+        "peak_MiB": 380.281,
+        "rss_MiB": 372.203,
+        "threads": 44,
+        "switches": 124259
+      },
+      {
+        "frame": 100,
+        "peak_MiB": 380.281,
+        "rss_MiB": 372.203,
+        "threads": 44,
+        "switches": 133088
+      },
+      {
+        "frame": 250,
+        "peak_MiB": 380.297,
+        "rss_MiB": 372.219,
+        "threads": 44,
+        "switches": 145683
+      },
+      {
+        "frame": 500,
+        "peak_MiB": 380.297,
+        "rss_MiB": 371.422,
+        "threads": 44,
+        "switches": 166464
+      },
+      {
+        "frame": 750,
+        "peak_MiB": 380.297,
+        "rss_MiB": 341.875,
+        "threads": 44,
+        "switches": 186605
+      },
+      {
+        "frame": 1000,
+        "peak_MiB": 380.297,
+        "rss_MiB": 341.891,
+        "threads": 44,
+        "switches": 205787
+      },
+      {
+        "frame": 1250,
+        "peak_MiB": 380.297,
+        "rss_MiB": 341.922,
+        "threads": 44,
+        "switches": 225097
+      },
+      {
+        "frame": 1500,
+        "peak_MiB": 380.297,
+        "rss_MiB": 341.984,
+        "threads": 44,
+        "switches": 244452
+      }
+    ],
+    "closed": {
+      "peak_MiB": 380.297,
+      "rss_MiB": 345.719,
+      "threads": 11,
+      "switches": 244628
+    }
+  }
+}

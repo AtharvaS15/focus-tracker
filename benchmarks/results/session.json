@@ -1,0 +1,165 @@
+{
+  "params": {
+    "hours": 12,
+    "no_render": false
+  },
+  "macOS": "27.2.1",
+  "machine": "arm64",
+  "hardware": [
+    "sysctl unavailable"
+  ],
+  "python": "3.12.13",
+  "source_sha256": "afa18aaab4c822c2b0cab46f615eb6a28605e28a7555a7f5a8b19584d9452362",
+  "packages": {
+    "numpy": "2.5.5",
+    "mediapipe": "0.10.33",
+    "opencv-contrib-python": "5.1.0.95",
+    "PySide6_Essentials": "6.12.1"
+  },
+  "results": {
+    "wall_s": 109.82148945797235,
+    "cpu_s": 108.40134599999999,
+    "observations": 129601,
+    "timer_ticks": 172801,
+    "extra_mouth_frames": 2700,
+    "snapshots": [
+      {
+        "hour": 0,
+        "events": 0,
+        "focused_s": 0.0,
+        "cpu_s": 0.007,
+        "peak_MiB": 127.109,
+        "rss_MiB": 127.141,
+        "threads": 3,
+        "switches": 458
+      },
+      {
+        "hour": 1,
+        "events": 13,
+        "focused_s": 3334.083334,
+        "cpu_s": 7.229,
+        "peak_MiB": 129.438,
+        "rss_MiB": 129.438,
+        "threads": 2,
+        "switches": 12824
+      },
+      {
+        "hour": 2,
+        "events": 26,
+        "focused_s": 6668.166668,
+        "cpu_s": 14.854,
+        "peak_MiB": 132.688,
+        "rss_MiB": 132.688,
+        "threads": 2,
+        "switches": 25703
+      },
+      {
+        "hour": 3,
+        "events": 39,
+        "focused_s": 10002.250002,
+        "cpu_s": 22.891,
+        "peak_MiB": 132.75,
+        "rss_MiB": 132.75,
+        "threads": 2,
+        "switches": 35351
+      },
+      {
+        "hour": 4,
+        "events": 52,
+        "focused_s": 13336.333336,
+        "cpu_s": 31.176,
+        "peak_MiB": 132.766,
+        "rss_MiB": 132.766,
+        "threads": 2,
+        "switches": 44755
+      },
+      {
+        "hour": 5,
+        "events": 65,
+        "focused_s": 16670.41667,
+        "cpu_s": 39.79,
+        "peak_MiB": 132.781,
+        "rss_MiB": 132.781,
+        "threads": 2,
+        "switches": 54180
+      },
+      {
+        "hour": 6,
+        "events": 78,
+        "focused_s": 20004.500004,
+        "cpu_s": 48.685,
+        "peak_MiB": 132.797,
+        "rss_MiB": 132.797,
+        "threads": 2,
+        "switches": 63707
+      },
+      {
+        "hour": 7,
+        "events": 91,
+        "focused_s": 23338.583338,
+        "cpu_s": 57.868,
+        "peak_MiB": 132.828,
+        "rss_MiB": 132.828,
+        "threads": 2,
+        "switches": 73277
+      },
+      {
+        "hour": 8,
+        "events": 104,
+        "focused_s": 26672.666672,
+        "cpu_s": 67.35,
+        "peak_MiB": 132.906,
+        "rss_MiB": 132.906,
+        "threads": 2,
+        "switches": 82713
+      },
+      {
+        "hour": 9,
+        "events": 117,
+        "focused_s": 30006.750006,
+        "cpu_s": 77.15,
+        "peak_MiB": 132.953,
+        "rss_MiB": 132.953,
+        "threads": 2,
+        "switches": 92189
+      },
+      {
+        "hour": 10,
+        "events": 130,
+        "focused_s": 33340.83334,
+        "cpu_s": 87.236,
+        "peak_MiB": 132.984,
+        "rss_MiB": 132.984,
+        "threads": 2,
+        "switches": 101736
+      },
+      {
+        "hour": 11,
+        "events": 143,
+        "focused_s": 36674.916674,
+        "cpu_s": 97.707,
+        "peak_MiB": 133.016,
+        "rss_MiB": 133.016,
+        "threads": 2,
+        "switches": 111730
+      },
+      {
+        "hour": 12,
+        "events": 156,
+        "focused_s": 40009.000008,
+        "cpu_s": 108.401,
+        "peak_MiB": 133.016,
+        "rss_MiB": 133.016,
+        "threads": 2,
+        "switches": 125258
+      }
+    ],
+    "saves_after_begin": 8653,
+    "event_rewrites": 313,
+    "max_waiting": 3,
+    "max_mouth": 31,
+    "max_angles": 7,
+    "history_count": 156,
+    "review_score": "92.6%"
+  }
+}
