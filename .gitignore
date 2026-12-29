@@ -1,21 +1,59 @@
-.venv/
-models/
-data/
-__pycache__/
-*.pyc
-.pytest_cache/
-Focus Tracker.app/
-build.noindex/
-.venv/
+# Local Python environments and build outputs
+.venv*/
 venv/
 __pycache__/
-*.pyc
+*.py[cod]
+*.egg-info/
 .pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage*
+htmlcov/
+build.noindex/
+build/
+dist/
+*.app/
+*.dmg
+*.pkg
+*.zip
+*.dylib
+*.so
 .DS_Store
+.idea/
+.vscode/
+
+# Downloaded weights
+models/
+*.task
+*.tflite
+*.onnx
+*.pt
+*.pth
+*.weights
+
+# Private data, exports and credentials
+.env
+.env.*
+*.pem
+*.key
+*.p12
+data/
+settings.json
 *.sqlite*
 *.db
 *.db-*
-*.tflite
-*.task
-.env
-.env.*
+*.csv
+*.log
+unsaved-*.json
+Focus Tracker Backup */
+Before restore */
+*.mov
+*.mp4
+*.avi
+*.m4v
+*.webm
+*.mkv
+
+# Raw captures, rendered demos and local measurements
+/screenshots/
+/benchmarks/runs/

@@ -5,17 +5,18 @@ cd "$(dirname "$0")"
 [ "$(uname -s)" = Darwin ] || { echo "This app is for macOS."; exit 1; }
 
 PYTHON=""
-for v in 3.11 3.12 3.13; do
+for v in 3.12; do
   for p in "python$v" "/opt/homebrew/bin/python$v" "/usr/local/bin/python$v" "/Library/Frameworks/Python.framework/Versions/$v/bin/python$v"; do
     if command -v "$p" >/dev/null 2>&1; then PYTHON=$(command -v "$p"); break 2; fi
   done
 done
-if [ -x .venv/bin/python ] && .venv/bin/python -c 'import sys; sys.exit(not (3,11) <= sys.version_info[:2] <= (3,13))'; then
+if [ -x .venv/bin/python ] && .venv/bin/python -c 'import sys; sys.exit(sys.version_info[:2] != (3,12))'; then
   echo "Using the existing .venv ($(.venv/bin/python -V))"
 else
-  [ -n "$PYTHON" ] || { echo "Python 3.11, 3.12 or 3.13 is needed. Get it from python.org."; exit 1; }
+  [ -n "$PYTHON" ] || { echo "Python 3.12 is needed. Get it from python.org."; exit 1; }
   echo "Creating .venv with $PYTHON"
-  "$PYTHON" -m venv --clear .venv
+  if [ -e .venv ]; then echo "Existing .venv is incompatible. Move it aside or use a fresh checkout."; exit 1; fi
+  "$PYTHON" -m venv .venv
 fi
 echo "Installing pinned packages"
 .venv/bin/python -m pip install --quiet --disable-pip-version-check --only-binary=:all: -r requirements.txt
