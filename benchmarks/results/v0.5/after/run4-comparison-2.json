@@ -1,0 +1,917 @@
+{
+  "params": {
+    "opencv_threads": 10,
+    "seconds": 10.0,
+    "warm": 2.5,
+    "fps": 30,
+    "scenes": [
+      "quiet_2hz",
+      "quiet",
+      "blaze_only",
+      "no_behavior",
+      "positive",
+      "mouth_single",
+      "mouth",
+      "mouth_diag",
+      "mouth_off"
+    ]
+  },
+  "macOS": "27.2.1",
+  "machine": "arm64",
+  "hardware": [
+    "machdep.cpu.brand_string: Apple M4",
+    "hw.memsize: 17179869184",
+    "hw.ncpu: 10",
+    "hw.perflevel0.physicalcpu: 4",
+    "hw.perflevel1.physicalcpu: 6"
+  ],
+  "python": "3.12.13",
+  "source_sha256": "0ef4dd6a126bfba6d2fcec712a184ebc075ff665bc477827f042cd1889dfac95",
+  "packages": {
+    "numpy": "2.5.5",
+    "mediapipe": "0.10.33",
+    "opencv-contrib-python": "5.1.0.95",
+    "PySide6_Essentials": "6.12.1"
+  },
+  "results": {
+    "quiet_2hz": {
+      "elapsed": 10.0017,
+      "cpu_pct_core": 7.899,
+      "context_switches_per_s": 183.8,
+      "rates": {
+        "grab": 3.999,
+        "dropped": 26.295,
+        "retrieve": 2.0,
+        "inference_frames": 2.0,
+        "objects": 1.0,
+        "mesh_found": 2.0,
+        "standalone_blaze": 0.0,
+        "sleep_481ms": 0.3,
+        "observations": 2.0,
+        "active_phone": 0.0,
+        "face_present": 2.0,
+        "fast": 0.0,
+        "speaking": 0.0,
+        "sleep_444ms": 0.1,
+        "sleep_469ms": 0.2,
+        "sleep_449ms": 0.1,
+        "sleep_482ms": 0.2,
+        "sleep_445ms": 0.2,
+        "sleep_447ms": 0.3,
+        "sleep_483ms": 0.2,
+        "sleep_472ms": 0.1,
+        "sleep_448ms": 0.1,
+        "sleep_446ms": 0.2
+      },
+      "costs": {
+        "copy": {
+          "n": 20,
+          "mean_ms": 0.37907,
+          "median_ms": 0.38585,
+          "p95_ms": 0.47272,
+          "max_ms": 0.61704,
+          "serial_per_s": 2638.06
+        },
+        "face": {
+          "n": 20,
+          "mean_ms": 16.67898,
+          "median_ms": 16.79181,
+          "p95_ms": 17.97987,
+          "max_ms": 18.15233,
+          "serial_per_s": 59.96
+        },
+        "detect": {
+          "n": 20,
+          "mean_ms": 35.5429,
+          "median_ms": 34.73529,
+          "p95_ms": 55.16375,
+          "max_ms": 55.59512,
+          "serial_per_s": 28.14
+        },
+        "delivery": {
+          "n": 20,
+          "mean_ms": 36.408,
+          "median_ms": 35.5775,
+          "p95_ms": 55.88425,
+          "max_ms": 56.611,
+          "serial_per_s": 27.47
+        },
+        "objects": {
+          "n": 10,
+          "mean_ms": 35.4306,
+          "median_ms": 35.53665,
+          "p95_ms": 36.64487,
+          "max_ms": 36.88554,
+          "serial_per_s": 28.22
+        },
+        "observation_gap": {
+          "n": 19,
+          "mean_ms": 504.85711,
+          "median_ms": 505.453,
+          "p95_ms": 505.9728,
+          "max_ms": 506.052,
+          "serial_per_s": 1.98
+        }
+      },
+      "memory": {
+        "peak_MiB": 337.547,
+        "rss_MiB": 329.469,
+        "threads": 45,
+        "switches": 36420
+      }
+    },
+    "quiet": {
+      "elapsed": 10.0015,
+      "cpu_pct_core": 11.76,
+      "context_switches_per_s": 270.2,
+      "rates": {
+        "grab": 5.799,
+        "dropped": 23.596,
+        "retrieve": 2.9,
+        "inference_frames": 2.9,
+        "objects": 1.5,
+        "mesh_found": 2.9,
+        "standalone_blaze": 0.0,
+        "sleep_280ms": 0.5,
+        "observations": 2.9,
+        "active_phone": 0.0,
+        "face_present": 2.9,
+        "fast": 0.0,
+        "speaking": 0.0,
+        "sleep_313ms": 0.1,
+        "sleep_276ms": 0.1,
+        "sleep_312ms": 0.1,
+        "sleep_317ms": 0.1,
+        "sleep_310ms": 0.1,
+        "sleep_279ms": 0.4,
+        "sleep_315ms": 0.2,
+        "sleep_281ms": 0.2,
+        "sleep_278ms": 0.3,
+        "sleep_304ms": 0.1,
+        "sleep_314ms": 0.4,
+        "sleep_316ms": 0.2,
+        "sleep_303ms": 0.1
+      },
+      "costs": {
+        "copy": {
+          "n": 29,
+          "mean_ms": 0.36041,
+          "median_ms": 0.39067,
+          "p95_ms": 0.5037,
+          "max_ms": 0.58563,
+          "serial_per_s": 2774.61
+        },
+        "face": {
+          "n": 29,
+          "mean_ms": 16.92226,
+          "median_ms": 16.88654,
+          "p95_ms": 18.88501,
+          "max_ms": 19.28692,
+          "serial_per_s": 59.09
+        },
+        "objects": {
+          "n": 15,
+          "mean_ms": 35.99926,
+          "median_ms": 35.70037,
+          "p95_ms": 37.44995,
+          "max_ms": 38.03513,
+          "serial_per_s": 27.78
+        },
+        "detect": {
+          "n": 29,
+          "mean_ms": 36.63366,
+          "median_ms": 52.25004,
+          "p95_ms": 55.33776,
+          "max_ms": 56.76363,
+          "serial_per_s": 27.3
+        },
+        "delivery": {
+          "n": 29,
+          "mean_ms": 37.47917,
+          "median_ms": 53.026,
+          "p95_ms": 56.1842,
+          "max_ms": 57.632,
+          "serial_per_s": 26.68
+        },
+        "observation_gap": {
+          "n": 28,
+          "mean_ms": 337.77854,
+          "median_ms": 338.711,
+          "p95_ms": 339.35285,
+          "max_ms": 339.379,
+          "serial_per_s": 2.96
+        }
+      },
+      "memory": {
+        "peak_MiB": 338.297,
+        "rss_MiB": 330.219,
+        "threads": 45,
+        "switches": 40248
+      }
+    },
+    "blaze_only": {
+      "elapsed": 10.002,
+      "cpu_pct_core": 8.996,
+      "context_switches_per_s": 154.8,
+      "rates": {
+        "grab": 5.799,
+        "dropped": 23.595,
+        "retrieve": 2.899,
+        "inference_frames": 2.899,
+        "objects": 1.5,
+        "mesh_found": 0.0,
+        "standalone_blaze": 2.899,
+        "sleep_284ms": 0.5,
+        "observations": 2.899,
+        "active_phone": 0.0,
+        "face_present": 2.899,
+        "fast": 0.0,
+        "speaking": 0.0,
+        "sleep_316ms": 0.1,
+        "sleep_287ms": 0.2,
+        "sleep_327ms": 0.1,
+        "sleep_285ms": 0.3,
+        "sleep_296ms": 0.1,
+        "sleep_309ms": 0.1,
+        "sleep_282ms": 0.2,
+        "sleep_320ms": 0.2,
+        "sleep_329ms": 0.1,
+        "sleep_302ms": 0.1,
+        "sleep_311ms": 0.1,
+        "sleep_286ms": 0.2,
+        "sleep_328ms": 0.2,
+        "sleep_306ms": 0.1,
+        "sleep_314ms": 0.1,
+        "sleep_301ms": 0.1,
+        "sleep_283ms": 0.1
+      },
+      "costs": {
+        "copy": {
+          "n": 29,
+          "mean_ms": 0.37365,
+          "median_ms": 0.3895,
+          "p95_ms": 0.48604,
+          "max_ms": 0.84283,
+          "serial_per_s": 2676.3
+        },
+        "face": {
+          "n": 29,
+          "mean_ms": 4.60899,
+          "median_ms": 4.70192,
+          "p95_ms": 5.68843,
+          "max_ms": 5.77867,
+          "serial_per_s": 216.97
+        },
+        "objects": {
+          "n": 15,
+          "mean_ms": 42.81239,
+          "median_ms": 43.08467,
+          "p95_ms": 44.35475,
+          "max_ms": 44.52063,
+          "serial_per_s": 23.36
+        },
+        "detect": {
+          "n": 29,
+          "mean_ms": 27.76713,
+          "median_ms": 46.148,
+          "p95_ms": 50.37072,
+          "max_ms": 50.72958,
+          "serial_per_s": 36.01
+        },
+        "delivery": {
+          "n": 29,
+          "mean_ms": 28.60734,
+          "median_ms": 46.557,
+          "p95_ms": 51.4486,
+          "max_ms": 51.542,
+          "serial_per_s": 34.96
+        },
+        "observation_gap": {
+          "n": 28,
+          "mean_ms": 337.96125,
+          "median_ms": 338.59,
+          "p95_ms": 339.16425,
+          "max_ms": 339.263,
+          "serial_per_s": 2.96
+        }
+      },
+      "memory": {
+        "peak_MiB": 338.344,
+        "rss_MiB": 330.266,
+        "threads": 45,
+        "switches": 42635
+      }
+    },
+    "no_behavior": {
+      "elapsed": 10.0021,
+      "cpu_pct_core": 11.536,
+      "context_switches_per_s": 273.3,
+      "rates": {
+        "grab": 5.799,
+        "dropped": 23.595,
+        "retrieve": 2.899,
+        "inference_frames": 2.899,
+        "objects": 1.5,
+        "mesh_found": 2.899,
+        "standalone_blaze": 0.0,
+        "sleep_279ms": 0.6,
+        "observations": 2.899,
+        "active_phone": 0.0,
+        "face_present": 2.899,
+        "fast": 0.0,
+        "speaking": 0.0,
+        "sleep_314ms": 0.3,
+        "sleep_278ms": 0.2,
+        "sleep_316ms": 0.4,
+        "sleep_280ms": 0.5,
+        "sleep_303ms": 0.1,
+        "sleep_315ms": 0.1,
+        "sleep_281ms": 0.1,
+        "sleep_298ms": 0.1,
+        "sleep_307ms": 0.2,
+        "sleep_305ms": 0.1,
+        "sleep_282ms": 0.1,
+        "sleep_317ms": 0.1
+      },
+      "costs": {
+        "copy": {
+          "n": 29,
+          "mean_ms": 0.34399,
+          "median_ms": 0.30671,
+          "p95_ms": 0.47419,
+          "max_ms": 0.61629,
+          "serial_per_s": 2907.1
+        },
+        "face": {
+          "n": 29,
+          "mean_ms": 16.86482,
+          "median_ms": 17.12696,
+          "p95_ms": 18.77857,
+          "max_ms": 20.03083,
+          "serial_per_s": 59.3
+        },
+        "objects": {
+          "n": 15,
+          "mean_ms": 35.18466,
+          "median_ms": 35.33463,
+          "p95_ms": 37.09294,
+          "max_ms": 37.32146,
+          "serial_per_s": 28.42
+        },
+        "detect": {
+          "n": 29,
+          "mean_ms": 36.15619,
+          "median_ms": 50.73767,
+          "p95_ms": 54.80403,
+          "max_ms": 55.27579,
+          "serial_per_s": 27.66
+        },
+        "delivery": {
+          "n": 29,
+          "mean_ms": 36.99317,
+          "median_ms": 51.767,
+          "p95_ms": 55.6292,
+          "max_ms": 56.001,
+          "serial_per_s": 27.03
+        },
+        "observation_gap": {
+          "n": 28,
+          "mean_ms": 338.23343,
+          "median_ms": 338.814,
+          "p95_ms": 339.23295,
+          "max_ms": 339.257,
+          "serial_per_s": 2.96
+        }
+      },
+      "memory": {
+        "peak_MiB": 339.0,
+        "rss_MiB": 330.922,
+        "threads": 45,
+        "switches": 46501
+      }
+    },
+    "positive": {
+      "elapsed": 10.0014,
+      "cpu_pct_core": 15.504,
+      "context_switches_per_s": 332.6,
+      "rates": {
+        "inference_frames": 3.0,
+        "objects": 3.0,
+        "mesh_found": 0.0,
+        "standalone_blaze": 3.0,
+        "grab": 5.899,
+        "dropped": 23.697,
+        "sleep_288ms": 0.1,
+        "observations": 3.0,
+        "active_phone": 3.0,
+        "face_present": 0.0,
+        "fast": 0.0,
+        "speaking": 0.0,
+        "retrieve": 2.9,
+        "sleep_284ms": 1.0,
+        "sleep_281ms": 0.5,
+        "sleep_285ms": 0.5,
+        "sleep_282ms": 0.4,
+        "sleep_283ms": 0.4,
+        "sleep_272ms": 0.1
+      },
+      "costs": {
+        "face": {
+          "n": 30,
+          "mean_ms": 8.15349,
+          "median_ms": 7.95417,
+          "p95_ms": 10.32509,
+          "max_ms": 14.67775,
+          "serial_per_s": 122.65
+        },
+        "objects": {
+          "n": 30,
+          "mean_ms": 40.88892,
+          "median_ms": 40.93492,
+          "p95_ms": 42.83146,
+          "max_ms": 45.22438,
+          "serial_per_s": 24.46
+        },
+        "detect": {
+          "n": 30,
+          "mean_ms": 50.00724,
+          "median_ms": 49.52994,
+          "p95_ms": 52.23419,
+          "max_ms": 60.71738,
+          "serial_per_s": 20.0
+        },
+        "delivery": {
+          "n": 30,
+          "mean_ms": 50.82693,
+          "median_ms": 50.2695,
+          "p95_ms": 52.96575,
+          "max_ms": 61.447,
+          "serial_per_s": 19.67
+        },
+        "copy": {
+          "n": 29,
+          "mean_ms": 0.37889,
+          "median_ms": 0.31042,
+          "p95_ms": 0.73668,
+          "max_ms": 0.80587,
+          "serial_per_s": 2639.26
+        },
+        "observation_gap": {
+          "n": 29,
+          "mean_ms": 339.00134,
+          "median_ms": 338.83,
+          "p95_ms": 339.3768,
+          "max_ms": 342.775,
+          "serial_per_s": 2.95
+        }
+      },
+      "memory": {
+        "peak_MiB": 339.234,
+        "rss_MiB": 331.172,
+        "threads": 45,
+        "switches": 51107
+      }
+    },
+    "mouth_single": {
+      "elapsed": 10.0016,
+      "cpu_pct_core": 27.649,
+      "context_switches_per_s": 793.3,
+      "rates": {
+        "grab": 23.696,
+        "dropped": 6.299,
+        "retrieve": 11.898,
+        "inference_frames": 11.798,
+        "objects": 1.5,
+        "mesh_found": 11.798,
+        "standalone_blaze": 0.0,
+        "sleep_64ms": 1.3,
+        "sleep_63ms": 1.2,
+        "sleep_40ms": 0.2,
+        "sleep_29ms": 0.2,
+        "observations": 2.9,
+        "active_phone": 0.0,
+        "face_present": 2.9,
+        "fast": 2.9,
+        "speaking": 2.9,
+        "sleep_75ms": 0.4,
+        "sleep_69ms": 0.3,
+        "sleep_41ms": 0.1,
+        "sleep_62ms": 0.3,
+        "sleep_46ms": 0.1,
+        "sleep_27ms": 0.3,
+        "sleep_56ms": 0.3,
+        "sleep_67ms": 0.3,
+        "sleep_51ms": 0.3,
+        "sleep_49ms": 0.8,
+        "sleep_48ms": 0.2,
+        "sleep_28ms": 0.2,
+        "sleep_57ms": 0.3,
+        "sleep_47ms": 0.2,
+        "sleep_35ms": 0.3,
+        "sleep_31ms": 0.2,
+        "sleep_66ms": 0.2,
+        "sleep_39ms": 0.1,
+        "sleep_59ms": 0.2,
+        "sleep_42ms": 0.1,
+        "sleep_65ms": 0.7,
+        "sleep_53ms": 0.3,
+        "sleep_54ms": 0.5,
+        "sleep_55ms": 0.3,
+        "sleep_58ms": 0.1,
+        "sleep_33ms": 0.1,
+        "sleep_74ms": 0.2,
+        "sleep_61ms": 0.1,
+        "sleep_44ms": 0.1,
+        "sleep_30ms": 0.4,
+        "sleep_52ms": 0.2,
+        "sleep_50ms": 0.3,
+        "sleep_26ms": 0.1,
+        "sleep_38ms": 0.1,
+        "sleep_43ms": 0.1,
+        "sleep_68ms": 0.1
+      },
+      "costs": {
+        "copy": {
+          "n": 119,
+          "mean_ms": 0.36252,
+          "median_ms": 0.37458,
+          "p95_ms": 0.48224,
+          "max_ms": 1.00654,
+          "serial_per_s": 2758.5
+        },
+        "face": {
+          "n": 118,
+          "mean_ms": 16.07261,
+          "median_ms": 17.24235,
+          "p95_ms": 19.31702,
+          "max_ms": 21.02529,
+          "serial_per_s": 62.22
+        },
+        "detect": {
+          "n": 118,
+          "mean_ms": 21.54057,
+          "median_ms": 18.54733,
+          "p95_ms": 54.0552,
+          "max_ms": 56.25554,
+          "serial_per_s": 46.42
+        },
+        "objects": {
+          "n": 15,
+          "mean_ms": 35.20388,
+          "median_ms": 34.79121,
+          "p95_ms": 37.26713,
+          "max_ms": 38.78196,
+          "serial_per_s": 28.41
+        },
+        "delivery": {
+          "n": 29,
+          "mean_ms": 37.65221,
+          "median_ms": 50.408,
+          "p95_ms": 56.9188,
+          "max_ms": 57.432,
+          "serial_per_s": 26.56
+        },
+        "observation_gap": {
+          "n": 28,
+          "mean_ms": 337.62475,
+          "median_ms": 338.5505,
+          "p95_ms": 339.29675,
+          "max_ms": 339.466,
+          "serial_per_s": 2.96
+        }
+      },
+      "memory": {
+        "peak_MiB": 339.234,
+        "rss_MiB": 330.969,
+        "threads": 39,
+        "switches": 61078
+      }
+    },
+    "mouth": {
+      "elapsed": 10.0014,
+      "cpu_pct_core": 29.579,
+      "context_switches_per_s": 930.4,
+      "rates": {
+        "grab": 23.597,
+        "dropped": 6.399,
+        "retrieve": 11.798,
+        "inference_frames": 11.798,
+        "objects": 1.5,
+        "mesh_found": 11.798,
+        "standalone_blaze": 0.0,
+        "sleep_66ms": 0.6,
+        "sleep_53ms": 0.7,
+        "sleep_55ms": 0.2,
+        "sleep_26ms": 0.1,
+        "observations": 2.9,
+        "active_phone": 0.0,
+        "face_present": 2.9,
+        "fast": 2.9,
+        "speaking": 2.9,
+        "sleep_75ms": 0.4,
+        "sleep_65ms": 0.8,
+        "sleep_37ms": 0.2,
+        "sleep_59ms": 0.4,
+        "sleep_64ms": 1.1,
+        "sleep_42ms": 0.1,
+        "sleep_28ms": 0.4,
+        "sleep_50ms": 0.7,
+        "sleep_68ms": 0.3,
+        "sleep_48ms": 0.4,
+        "sleep_54ms": 0.2,
+        "sleep_27ms": 0.4,
+        "sleep_57ms": 0.2,
+        "sleep_67ms": 0.3,
+        "sleep_62ms": 0.6,
+        "sleep_56ms": 0.2,
+        "sleep_49ms": 0.1,
+        "sleep_51ms": 0.6,
+        "sleep_63ms": 0.5,
+        "sleep_35ms": 0.1,
+        "sleep_29ms": 0.4,
+        "sleep_41ms": 0.1,
+        "sleep_61ms": 0.1,
+        "sleep_44ms": 0.1,
+        "sleep_30ms": 0.1,
+        "sleep_52ms": 0.2,
+        "sleep_74ms": 0.1,
+        "sleep_36ms": 0.1,
+        "sleep_40ms": 0.1,
+        "sleep_43ms": 0.1,
+        "sleep_46ms": 0.1,
+        "sleep_60ms": 0.1,
+        "sleep_45ms": 0.1,
+        "sleep_58ms": 0.1,
+        "sleep_47ms": 0.1,
+        "sleep_69ms": 0.1,
+        "sleep_31ms": 0.1,
+        "sleep_71ms": 0.1
+      },
+      "costs": {
+        "copy": {
+          "n": 118,
+          "mean_ms": 0.35033,
+          "median_ms": 0.3234,
+          "p95_ms": 0.54055,
+          "max_ms": 0.897,
+          "serial_per_s": 2854.48
+        },
+        "face": {
+          "n": 118,
+          "mean_ms": 15.97626,
+          "median_ms": 16.90869,
+          "p95_ms": 19.36051,
+          "max_ms": 20.76363,
+          "serial_per_s": 62.59
+        },
+        "detect": {
+          "n": 118,
+          "mean_ms": 21.60217,
+          "median_ms": 18.40067,
+          "p95_ms": 55.02895,
+          "max_ms": 56.66179,
+          "serial_per_s": 46.29
+        },
+        "objects": {
+          "n": 15,
+          "mean_ms": 36.52936,
+          "median_ms": 36.54183,
+          "p95_ms": 38.71451,
+          "max_ms": 38.86921,
+          "serial_per_s": 27.38
+        },
+        "delivery": {
+          "n": 29,
+          "mean_ms": 38.207,
+          "median_ms": 52.962,
+          "p95_ms": 57.2034,
+          "max_ms": 57.525,
+          "serial_per_s": 26.17
+        },
+        "observation_gap": {
+          "n": 28,
+          "mean_ms": 338.03911,
+          "median_ms": 338.556,
+          "p95_ms": 339.33435,
+          "max_ms": 339.398,
+          "serial_per_s": 2.96
+        }
+      },
+      "memory": {
+        "peak_MiB": 341.906,
+        "rss_MiB": 333.828,
+        "threads": 44,
+        "switches": 72746
+      }
+    },
+    "mouth_diag": {
+      "elapsed": 10.0017,
+      "cpu_pct_core": 25.174,
+      "context_switches_per_s": 1075.4,
+      "rates": {
+        "grab": 23.696,
+        "dropped": 6.399,
+        "retrieve": 11.898,
+        "inference_frames": 11.798,
+        "objects": 1.5,
+        "mesh_found": 11.798,
+        "standalone_blaze": 2.9,
+        "sleep_67ms": 0.5,
+        "sleep_59ms": 0.3,
+        "sleep_53ms": 0.2,
+        "sleep_34ms": 0.3,
+        "observations": 2.9,
+        "active_phone": 0.0,
+        "face_present": 2.9,
+        "fast": 2.9,
+        "speaking": 2.9,
+        "sleep_73ms": 0.2,
+        "sleep_61ms": 0.2,
+        "sleep_30ms": 0.2,
+        "sleep_54ms": 0.5,
+        "sleep_68ms": 1.0,
+        "sleep_39ms": 0.1,
+        "sleep_76ms": 0.3,
+        "sleep_70ms": 0.5,
+        "sleep_42ms": 0.2,
+        "sleep_64ms": 0.6,
+        "sleep_51ms": 0.5,
+        "sleep_48ms": 0.2,
+        "sleep_33ms": 0.3,
+        "sleep_72ms": 0.2,
+        "sleep_49ms": 0.3,
+        "sleep_65ms": 0.3,
+        "sleep_55ms": 0.4,
+        "sleep_58ms": 0.3,
+        "sleep_69ms": 0.3,
+        "sleep_50ms": 0.4,
+        "sleep_57ms": 0.3,
+        "sleep_35ms": 0.3,
+        "sleep_63ms": 0.1,
+        "sleep_38ms": 0.1,
+        "sleep_46ms": 0.1,
+        "sleep_71ms": 0.2,
+        "sleep_43ms": 0.1,
+        "sleep_66ms": 0.3,
+        "sleep_32ms": 0.1,
+        "sleep_52ms": 0.5,
+        "sleep_37ms": 0.2,
+        "sleep_47ms": 0.1,
+        "sleep_45ms": 0.2,
+        "sleep_44ms": 0.2,
+        "sleep_56ms": 0.1,
+        "sleep_27ms": 0.2,
+        "sleep_36ms": 0.1,
+        "sleep_29ms": 0.2,
+        "sleep_74ms": 0.1
+      },
+      "costs": {
+        "copy": {
+          "n": 119,
+          "mean_ms": 0.41221,
+          "median_ms": 0.3165,
+          "p95_ms": 0.56218,
+          "max_ms": 8.16375,
+          "serial_per_s": 2425.96
+        },
+        "face": {
+          "n": 118,
+          "mean_ms": 13.58072,
+          "median_ms": 13.93502,
+          "p95_ms": 18.40262,
+          "max_ms": 32.84192,
+          "serial_per_s": 73.63
+        },
+        "detect": {
+          "n": 118,
+          "mean_ms": 18.54341,
+          "median_ms": 14.93202,
+          "p95_ms": 50.30465,
+          "max_ms": 55.95329,
+          "serial_per_s": 53.93
+        },
+        "objects": {
+          "n": 15,
+          "mean_ms": 31.83042,
+          "median_ms": 30.70625,
+          "p95_ms": 37.35337,
+          "max_ms": 37.87271,
+          "serial_per_s": 31.42
+        },
+        "delivery": {
+          "n": 29,
+          "mean_ms": 34.97072,
+          "median_ms": 42.064,
+          "p95_ms": 56.0774,
+          "max_ms": 56.906,
+          "serial_per_s": 28.6
+        },
+        "observation_gap": {
+          "n": 28,
+          "mean_ms": 337.60421,
+          "median_ms": 338.378,
+          "p95_ms": 339.3456,
+          "max_ms": 339.386,
+          "serial_per_s": 2.96
+        }
+      },
+      "memory": {
+        "peak_MiB": 345.125,
+        "rss_MiB": 326.969,
+        "threads": 44,
+        "switches": 86221
+      }
+    },
+    "mouth_off": {
+      "elapsed": 10.0016,
+      "cpu_pct_core": 11.216,
+      "context_switches_per_s": 295.5,
+      "rates": {
+        "grab": 5.799,
+        "dropped": 23.696,
+        "retrieve": 2.9,
+        "inference_frames": 2.9,
+        "objects": 1.5,
+        "mesh_found": 2.9,
+        "standalone_blaze": 0.0,
+        "sleep_278ms": 0.3,
+        "observations": 2.9,
+        "active_phone": 0.0,
+        "face_present": 2.9,
+        "fast": 0.0,
+        "speaking": 0.0,
+        "sleep_309ms": 0.1,
+        "sleep_280ms": 0.4,
+        "sleep_314ms": 0.3,
+        "sleep_279ms": 0.1,
+        "sleep_318ms": 0.2,
+        "sleep_308ms": 0.1,
+        "sleep_284ms": 0.2,
+        "sleep_320ms": 0.2,
+        "sleep_298ms": 0.1,
+        "sleep_281ms": 0.3,
+        "sleep_307ms": 0.2,
+        "sleep_282ms": 0.1,
+        "sleep_319ms": 0.1,
+        "sleep_283ms": 0.1,
+        "sleep_303ms": 0.1
+      },
+      "costs": {
+        "copy": {
+          "n": 29,
+          "mean_ms": 0.36232,
+          "median_ms": 0.35104,
+          "p95_ms": 0.53698,
+          "max_ms": 0.90367,
+          "serial_per_s": 2760.02
+        },
+        "face": {
+          "n": 29,
+          "mean_ms": 15.38166,
+          "median_ms": 15.25121,
+          "p95_ms": 17.98176,
+          "max_ms": 18.10854,
+          "serial_per_s": 65.01
+        },
+        "objects": {
+          "n": 15,
+          "mean_ms": 36.15418,
+          "median_ms": 36.48275,
+          "p95_ms": 37.61343,
+          "max_ms": 38.267,
+          "serial_per_s": 27.66
+        },
+        "detect": {
+          "n": 29,
+          "mean_ms": 35.05605,
+          "median_ms": 49.27079,
+          "p95_ms": 54.88079,
+          "max_ms": 55.03883,
+          "serial_per_s": 28.53
+        },
+        "delivery": {
+          "n": 29,
+          "mean_ms": 35.87172,
+          "median_ms": 50.092,
+          "p95_ms": 55.7592,
+          "max_ms": 55.932,
+          "serial_per_s": 27.88
+        },
+        "observation_gap": {
+          "n": 28,
+          "mean_ms": 338.07414,
+          "median_ms": 338.7195,
+          "p95_ms": 339.38705,
+          "max_ms": 339.433,
+          "serial_per_s": 2.96
+        }
+      },
+      "memory": {
+        "peak_MiB": 345.125,
+        "rss_MiB": 326.094,
+        "threads": 44,
+        "switches": 90437
+      }
+    }
+  }
+}

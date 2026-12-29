@@ -1,0 +1,209 @@
+{
+  "params": {
+    "trials": 20
+  },
+  "macOS": "27.2.1",
+  "machine": "arm64",
+  "hardware": [
+    "machdep.cpu.brand_string: Apple M4",
+    "hw.memsize: 17179869184",
+    "hw.ncpu: 10",
+    "hw.perflevel0.physicalcpu: 4",
+    "hw.perflevel1.physicalcpu: 6"
+  ],
+  "python": "3.12.13",
+  "source_sha256": "afa18aaab4c822c2b0cab46f615eb6a28605e28a7555a7f5a8b19584d9452362",
+  "packages": {
+    "numpy": "2.5.5",
+    "mediapipe": "0.10.33",
+    "opencv-contrib-python": "5.1.0.95",
+    "PySide6_Essentials": "6.12.1"
+  },
+  "results": {
+    "workloads": {
+      "quiet": {
+        "face_per_s": 2.86,
+        "objects_per_s": 1.43,
+        "observations_per_s": 2.857,
+        "first_prompt_s": null,
+        "intervals": []
+      },
+      "weak_box": {
+        "face_per_s": 2.86,
+        "objects_per_s": 2.86,
+        "observations_per_s": 2.857,
+        "first_prompt_s": null,
+        "intervals": []
+      },
+      "weak_near_limit": {
+        "face_per_s": 2.86,
+        "objects_per_s": 2.86,
+        "observations_per_s": 2.857,
+        "first_prompt_s": null,
+        "intervals": []
+      },
+      "resting_phone": {
+        "face_per_s": 2.86,
+        "objects_per_s": 1.43,
+        "observations_per_s": 2.857,
+        "first_prompt_s": null,
+        "intervals": []
+      },
+      "phone_in_use": {
+        "face_per_s": 2.86,
+        "objects_per_s": 2.86,
+        "observations_per_s": 2.857,
+        "first_prompt_s": 10.17,
+        "intervals": [
+          [
+            0.0,
+            300.0,
+            [
+              "phone"
+            ]
+          ]
+        ]
+      },
+      "chewing": {
+        "face_per_s": 11.367,
+        "objects_per_s": 1.43,
+        "observations_per_s": 2.857,
+        "first_prompt_s": null,
+        "intervals": []
+      },
+      "chewing_turned": {
+        "face_per_s": 11.367,
+        "objects_per_s": 1.43,
+        "observations_per_s": 2.857,
+        "first_prompt_s": null,
+        "intervals": []
+      },
+      "conversation": {
+        "face_per_s": 11.41,
+        "objects_per_s": 1.43,
+        "observations_per_s": 2.857,
+        "first_prompt_s": 12.27,
+        "intervals": [
+          [
+            0.0,
+            300.0,
+            [
+              "talk"
+            ]
+          ]
+        ]
+      },
+      "reading_aloud": {
+        "face_per_s": 11.41,
+        "objects_per_s": 1.43,
+        "observations_per_s": 2.857,
+        "first_prompt_s": 30.13,
+        "intervals": [
+          [
+            0.0,
+            300.0,
+            [
+              "speech"
+            ]
+          ]
+        ]
+      },
+      "mixed": {
+        "face_per_s": 5.73,
+        "objects_per_s": 2.86,
+        "observations_per_s": 2.857,
+        "first_prompt_s": 210.37,
+        "intervals": [
+          [
+            200.23,
+            220.17,
+            [
+              "phone"
+            ]
+          ],
+          [
+            239.43,
+            269.97,
+            [
+              "talk"
+            ]
+          ]
+        ]
+      }
+    },
+    "quality": {
+      "talk_turned": {
+        "found": 20,
+        "trials": 20,
+        "median": 12.07,
+        "p95": 13.86
+      },
+      "talk_after_chewing": {
+        "found": 20,
+        "trials": 20,
+        "median": 10.63,
+        "p95": 11.35
+      },
+      "talk_after_chewing_same_direction": {
+        "found": 20,
+        "trials": 20,
+        "median": 10.53,
+        "p95": 11.26
+      },
+      "short_talk_6s": {
+        "found": 19,
+        "trials": 20,
+        "median": 12.17,
+        "p95": 12.87
+      },
+      "chewing_60s": {
+        "found": 0,
+        "trials": 20,
+        "median": null,
+        "p95": null
+      },
+      "phone_9.5s": {
+        "found": 0,
+        "trials": 20,
+        "median": null,
+        "p95": null
+      },
+      "phone_11s": {
+        "found": 20,
+        "trials": 20,
+        "median": 10.82,
+        "p95": 11.17
+      },
+      "phone_12s": {
+        "found": 20,
+        "trials": 20,
+        "median": 10.82,
+        "p95": 11.17
+      },
+      "phone_15s": {
+        "found": 20,
+        "trials": 20,
+        "median": 10.82,
+        "p95": 11.17
+      },
+      "phone_steady_20s": {
+        "found": 20,
+        "trials": 20,
+        "median": 10.47,
+        "p95": 10.83
+      },
+      "phone_unsteady_20s": {
+        "found": 15,
+        "trials": 20,
+        "median": 11.53,
+        "p95": 17.55
+      },
+      "phone_poor_20s": {
+        "found": 0,
+        "trials": 20,
+        "median": null,
+        "p95": null
+      }
+    }
+  }
+}

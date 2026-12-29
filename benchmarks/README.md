@@ -1,6 +1,32 @@
 # Focus Tracker benchmarks
 
-See the [engineering review](REPORT.md) and [saved measurements](results/). Run from the project root with the existing macOS environment, pinned packages, local weights and test fixtures. No installations or downloads are performed.
+## Release measurements
+
+The [v1.0 worker reports](results/v1.0/) measure the same application Python files as the release tag. Each report records the hardware, packages, source digest and scene parameters. Regenerate the README table from those reports with
+
+```bash
+.venv/bin/python benchmarks/summary.py benchmarks/results/v1.0/worker-*.json
+```
+
+To collect a separate set from the repository root after setup, run
+
+```bash
+out=$(mktemp -d)
+for i in 1 2 3; do
+  .venv/bin/python -B benchmarks/worker.py --scenes quiet positive weak_box mouth > "$out/worker-$i.json" || break
+done
+.venv/bin/python benchmarks/summary.py "$out"/worker-*.json
+```
+
+The worker uses a rendered face for the quiet scene and a still photo for the positive phone case. The weak-box case injects a low-confidence detection after real inference. The final scene varies the rendered jaw opening. These are repeatable workloads for measuring scheduling cost. An observation can include several inference calls when the mouth is moving.
+
+## Earlier experiments
+
+The [engineering review](REPORT.md) and JSON files directly under [results](results/) describe the v0.3 baseline. The [before](results/v0.5/before/) and [after](results/v0.5/after/) reports cover the v0.5 changes. The application digests in the paired worker reports match tags `v0.3-benchmark-baseline` and `v0.5`, respectively. Across three runs per revision, median CPU for the injected weak box fell from 16.8% to 11.6% of one core. For rendered mouth movement it rose from 26.8% to 28.4%. Short runs are sensitive to system load.
+
+## Full suite
+
+Use the local macOS environment and downloaded models. The benchmark scripts use test fixtures and do not install packages.
 
 ```bash
 .venv/bin/python -B benchmarks/run.py

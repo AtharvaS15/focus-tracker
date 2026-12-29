@@ -1,6 +1,6 @@
-# Focus Tracker engineering and performance audit
+# Historical engineering audit · v0.3
 
-Reviewed revision `v0.3-behavioral-detection` against the [documented behavior](../README.md). All changes are confined to benchmarks. No webcam, microphone, screen capture or personal study history was used. [Reproduction instructions](README.md) and [raw results](results/) accompany this review.
+Reviewed revision `v0.3-behavioral-detection` against the [documented behavior](https://github.com/AtharvaS15/focus-tracker/blob/v0.3-behavioral-detection/README.md). The findings below describe that snapshot. See the [regression tests](../tests/test_audit_fixes.py) and [current results](results/v1.0/) for later work. No webcam, microphone, screen capture or personal study history was used. [Reproduction instructions](README.md) and [raw results](results/) accompany this review.
 
 **Recommendation** — Keep the current 3 Hz default and CPU inference. Fix premature conversation prompts and stale monitor state first. Then limit repeated object checks on weak evidence and unnecessary high-rate face work. The data supports small changes to the existing worker and timing engine. A new inference service, parallel model pipeline or database redesign has little justification here.
 
@@ -8,7 +8,7 @@ Reviewed revision `v0.3-behavioral-detection` against the [documented behavior](
 
 ### High · Verified · Short behavior can produce a qualifying interruption
 
-[Behavior analysis](../focustracker/behavior.py#L347) holds speech through up to eight seconds of listening while turned. [Engine.observe](../focustracker/engine.py#L82) can qualify a pending cue before learning its backdated end. A listening allowance can therefore create a prompt and remove focus even when the eventual interval is shorter than the configured threshold.
+[Behavior analysis](https://github.com/AtharvaS15/focus-tracker/blob/v0.3-behavioral-detection/focustracker/behavior.py#L347) holds speech through up to eight seconds of listening while turned. [Engine.observe](https://github.com/AtharvaS15/focus-tracker/blob/v0.3-behavioral-detection/focustracker/engine.py#L82) can qualify a pending cue before learning its backdated end. A listening allowance can therefore create a prompt and remove focus even when the eventual interval is shorter than the configured threshold.
 
 | Synthetic input at 3 Hz | First engine interruption | Final interval in seconds |
 | --- | ---: | ---: |
@@ -16,7 +16,7 @@ Reviewed revision `v0.3-behavioral-detection` against the [documented behavior](
 | 11 s looking down, then level | 12.267 | 0–11.567 |
 | 20 s speech, facing forward for the first 15 s | 18.933 | 0–19.967 |
 
-The last case applies the shorter turned threshold to earlier facing speech. The [onset calculation](../focustracker/behavior.py#L263) only clamps to the turn when facing speech has been excused. Facing speech normally needs 30 s. At 3 Hz, **20/20** six-second turned samples and 20/20 twenty-second samples qualified. No prompt arose from 20/20 rhythmic chewing negatives. These are fixed synthetic patterns, so these fractions do not estimate human accuracy.
+The last case applies the shorter turned threshold to earlier facing speech. The [onset calculation](https://github.com/AtharvaS15/focus-tracker/blob/v0.3-behavioral-detection/focustracker/behavior.py#L263) only clamps to the turn when facing speech has been excused. Facing speech normally needs 30 s. At 3 Hz, **20/20** six-second turned samples and 20/20 twenty-second samples qualified. No prompt arose from 20/20 rhythmic chewing negatives. These are fixed synthetic patterns, so these fractions do not estimate human accuracy.
 
 **Fix, medium effort.** Pass the last supported timestamp with each behavior cue. Qualify against supported duration, bridge a listening gap when speech resumes, and keep the existing hold for already open pauses. Track turned onset separately from total speech. Preserve the inclusive exact-threshold contract for calibrated phone and absence cues. Add tests for the three rows, interruption overlap, a return during the hold, and finishing during silence. Verify prompt count as well as stored duration. A genuine conversation with a long early pause may prompt later.
 
@@ -24,14 +24,14 @@ The last case applies the shorter turned threshold to earlier facing speech. The
 
 Correctly calibrated +35° produced no side cue, while −35° did. Speech at a calibrated +32° used the facing rule, with no prompt at 20 s and one at 30.13 s in a 40 s run. Two transitions broke that behavior.
 
-* The setup UI learned main yaw 0° and secondary offset +35°. Disabling the option, automatically learning main yaw −30° and re-enabling restored the old offset. At the original second direction, the analyzer reported a 30° residual and a side cue. [Explicit calibration](../focustracker/ui/pages.py#L276) clears the dependent offset. Other baseline changes need the same invariant.
-* After a recognized turn, disabling the option and supplying only a body for 33 s still returned `at_second=True` and `present=True`. [BehaviorAnalyzer.update](../focustracker/behavior.py#L241) renews the previous timestamp without checking the option. Missed absence is a risk if someone else remains visible.
+* The setup UI learned main yaw 0° and secondary offset +35°. Disabling the option, automatically learning main yaw −30° and re-enabling restored the old offset. At the original second direction, the analyzer reported a 30° residual and a side cue. [Explicit calibration](https://github.com/AtharvaS15/focus-tracker/blob/v0.3-behavioral-detection/focustracker/ui/pages.py#L276) clears the dependent offset. Other baseline changes need the same invariant.
+* After a recognized turn, disabling the option and supplying only a body for 33 s still returned `at_second=True` and `present=True`. [BehaviorAnalyzer.update](https://github.com/AtharvaS15/focus-tracker/blob/v0.3-behavioral-detection/focustracker/behavior.py#L241) renews the previous timestamp without checking the option. Missed absence is a risk if someone else remains visible.
 
-**Fix, low to medium effort.** Centralize baseline updates in [CameraLink](../focustracker/ui/camera.py#L164). Recalculate or invalidate dependent offsets and clear turn history on mode, device or baseline changes. Require an enabled, calibrated second screen for body-only extension. Use a timestamped three-second calibration window instead of [nine readings](../focustracker/ui/pages.py#L138), which span roughly 0.8–8 s at 10–1 Hz. Relearning may require one extra setup action.
+**Fix, low to medium effort.** Centralize baseline updates in [CameraLink](https://github.com/AtharvaS15/focus-tracker/blob/v0.3-behavioral-detection/focustracker/ui/camera.py#L164). Recalculate or invalidate dependent offsets and clear turn history on mode, device or baseline changes. Require an enabled, calibrated second screen for body-only extension. Use a timestamped three-second calibration window instead of [nine readings](https://github.com/AtharvaS15/focus-tracker/blob/v0.3-behavioral-detection/focustracker/ui/pages.py#L138), which span roughly 0.8–8 s at 10–1 Hz. Relearning may require one extra setup action.
 
 ### Medium · Verified · Manual Review later retains a confirmed break
 
-Clicking Review later on a manual pause left the engine label `break` in the offscreen UI. This hides uncertainty in the summary. Route [the action](../focustracker/ui/timer.py#L282) through the unresolved label operation while retaining manual resume. Test the saved event and provisional score. Low effort.
+Clicking Review later on a manual pause left the engine label `break` in the offscreen UI. This hides uncertainty in the summary. Route [the action](https://github.com/AtharvaS15/focus-tracker/blob/v0.3-behavioral-detection/focustracker/ui/timer.py#L282) through the unresolved label operation while retaining manual resume. Test the saved event and provisional score. Low effort.
 
 ### Medium · Measured sensitivity · Framing and sampling influence detection
 
@@ -61,7 +61,7 @@ All five **passed** existing tests and [independent checks](results/audit.json),
 | H4 · False camera-off state | Closing persisted through the blocked grab. A second start created no worker. After unblocking, release occurred and state became off. |
 | H5 · Correction suppresses unrelated cues | Still studying restored 0–13 s of phone. Down and away remained eligible and formed one unresolved 13–30 s interval. |
 
-[Finish](../focustracker/ui/window.py#L201) requests stop before saving. [Release confirmation](../focustracker/ui/camera.py#L102) can arrive later. The README overstates the ordering. Update it and keep the closing indicator. A genuine native hang and the forced exit path still need hardware verification. No persistent frame, audio, screen, raw landmark or network collection path was found. The database, rescue files, calibration settings and exported notes contain user data by design. No personal copies were inspected. Clear transient readings and the hidden setup preview when leaving setup. The UI test found one 691,200-byte image retained in memory.
+[Finish](https://github.com/AtharvaS15/focus-tracker/blob/v0.3-behavioral-detection/focustracker/ui/window.py#L201) requests stop before saving. [Release confirmation](https://github.com/AtharvaS15/focus-tracker/blob/v0.3-behavioral-detection/focustracker/ui/camera.py#L102) can arrive later. The README overstates the ordering. Update it and keep the closing indicator. A genuine native hang and the forced exit path still need hardware verification. No persistent frame, audio, screen, raw landmark or network collection path was found. The database, rescue files, calibration settings and exported notes contain user data by design. No personal copies were inspected. Clear transient readings and the hidden setup preview when leaving setup. The UI test found one 691,200-byte image retained in memory.
 
 ## Performance on this Mac
 
@@ -86,7 +86,7 @@ Apple M4, 4 performance and 6 efficiency cores, 16 GiB, macOS 27.2.1 arm64, Pyth
 
 Copying 720p took 0.066 ms median, RGB conversion plus image creation 0.212 ms and the sampled freeze/blank check 0.069 ms. Object inference dominates combined cost. Halving both dimensions saved about 1 ms while introducing framing risk. Removing blendshapes yielded 6.006 ms and removing the transform too yielded 5.937 ms. Retain both outputs for behavior. Fresh disposable cache initialization took 21.55 s including imports and cache setup. Routine launch time needs a separate warm-cache measurement.
 
-The embedded face detector is byte-identical to standalone BlazeFace. A tracked face already avoids the extra call in normal use. The separate detector recovers some missed poses and supplies confidence. [Quick mouth frames](../focustracker/vision.py#L263) inherit the diagnostic flag despite discarding confidence. In moving-mouth diagnostics, all 11.2 frames/s ran standalone detection for only 2.8 observations/s. Suppress extra confidence on quick frames while retaining fallback.
+The embedded face detector is byte-identical to standalone BlazeFace. A tracked face already avoids the extra call in normal use. The separate detector recovers some missed poses and supplies confidence. [Quick mouth frames](https://github.com/AtharvaS15/focus-tracker/blob/v0.3-behavioral-detection/focustracker/vision.py#L263) inherit the diagnostic flag despite discarding confidence. In moving-mouth diagnostics, all 11.2 frames/s ran standalone detection for only 2.8 observations/s. Suppress extra confidence on quick frames while retaining fallback.
 
 ### Paced worker and scheduling
 
@@ -127,7 +127,7 @@ Benefits below are projections or experimental contrasts. They are workload-depe
 | Priority and change | Expected benefit | Effort and tradeoff |
 | --- | --- | --- |
 | 1. Fix supported duration, monitor invalidation and manual labeling | Correct provisional time and fewer false interruptions | Low–medium. Test the timing boundaries above before changing cadence. |
-| 2. Bound [weak phone alert renewal](../focustracker/vision.py#L285) | Both a persistent 0.26 box and the composite caused full-rate inference with zero active phone observations. Returning to alternate checks could recover roughly 4 core percentage points while weak boxes persist. | Low. Allow an initial burst, then require stronger evidence to renew. Keep immediate escalation for positives. Test small and occluded phones. |
+| 2. Bound [weak phone alert renewal](https://github.com/AtharvaS15/focus-tracker/blob/v0.3-behavioral-detection/focustracker/vision.py#L285) | Both a persistent 0.26 box and the composite caused full-rate inference with zero active phone observations. Returning to alternate checks could recover roughly 4 core percentage points while weak boxes persist. | Low. Allow an initial burst, then require stronger evidence to renew. Keep immediate escalation for positives. Test small and occluded phones. |
 | 3. Limit repeated rejected mouth bursts and skip redundant diagnostic confidence | One avoided tracked call saves about 6 ms in the warm loop. Removing about eight unnecessary standalone confidence calls/s projects to roughly 12 ms/s in diagnostics. | Medium. Back off only after consistently rejected motion, recheck periodically and rearm on changed motion. Preserve active speech and validate quiet speakers and chewing-to-speech transitions. |
 | 4. Keep one pending preview and clear it on exit | Bounds queued image memory and shortens preview retention during stalls | Low. Intermediate preview frames may drop. Keep inference independent. |
 | 5. Trial 2 Hz after sustained stability, restore 3 Hz on change | Quiet trials differed by 2.9–5.2 core percentage points. | Medium. Slower onset and clearance, plus phone phase errors. Keep 3 Hz as default until validated. |

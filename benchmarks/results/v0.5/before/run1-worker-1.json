@@ -1,0 +1,869 @@
+{
+  "params": {
+    "opencv_threads": 10,
+    "seconds": 9,
+    "warm": 2.5,
+    "fps": 30,
+    "scenes": [
+      "control",
+      "quiet",
+      "no_behavior",
+      "diagnostics",
+      "preview",
+      "phone",
+      "weak_box",
+      "mouth",
+      "mouth_off",
+      "empty",
+      "quiet_2hz"
+    ]
+  },
+  "macOS": "27.2.1",
+  "machine": "arm64",
+  "hardware": [
+    "machdep.cpu.brand_string: Apple M4",
+    "hw.memsize: 17179869184",
+    "hw.ncpu: 10",
+    "hw.perflevel0.physicalcpu: 4",
+    "hw.perflevel1.physicalcpu: 6"
+  ],
+  "python": "3.12.13",
+  "source_sha256": "afa18aaab4c822c2b0cab46f615eb6a28605e28a7555a7f5a8b19584d9452362",
+  "packages": {
+    "numpy": "2.5.5",
+    "mediapipe": "0.10.33",
+    "opencv-contrib-python": "5.1.0.95",
+    "PySide6_Essentials": "6.12.1"
+  },
+  "results": {
+    "control": {
+      "elapsed": 9.0016,
+      "cpu_pct_core": 0.645,
+      "context_switches_per_s": 63.2,
+      "rates": {
+        "grab": 29.995,
+        "dropped": 0.0,
+        "retrieve": 2.888,
+        "inference_frames": 0.0,
+        "objects": 0.0,
+        "mesh_found": 0.0,
+        "standalone_blaze": 0.0,
+        "observations": 2.888,
+        "active_phone": 0.0,
+        "face_present": 0.0,
+        "fast": 0.0,
+        "speaking": 0.0,
+        "sleep_2ms": 27.106
+      },
+      "costs": {
+        "copy": {
+          "n": 26,
+          "mean_ms": 0.48938,
+          "median_ms": 0.42048,
+          "p95_ms": 0.86627,
+          "max_ms": 2.10004,
+          "serial_per_s": 2043.42
+        },
+        "detect": {
+          "n": 26,
+          "mean_ms": 0.02247,
+          "median_ms": 0.0224,
+          "p95_ms": 0.02677,
+          "max_ms": 0.02737,
+          "serial_per_s": 44507.84
+        },
+        "delivery": {
+          "n": 26,
+          "mean_ms": 1.05758,
+          "median_ms": 0.988,
+          "p95_ms": 1.36575,
+          "max_ms": 2.772,
+          "serial_per_s": 945.56
+        },
+        "observation_gap": {
+          "n": 25,
+          "mean_ms": 351.9986,
+          "median_ms": 363.004,
+          "p95_ms": 369.242,
+          "max_ms": 369.978,
+          "serial_per_s": 2.84
+        }
+      },
+      "memory": {
+        "peak_MiB": 320.203,
+        "rss_MiB": 306.859,
+        "threads": 6,
+        "switches": 37226
+      }
+    },
+    "quiet": {
+      "elapsed": 9.0022,
+      "cpu_pct_core": 11.716,
+      "context_switches_per_s": 302.5,
+      "rates": {
+        "grab": 29.993,
+        "dropped": 0.0,
+        "sleep_2ms": 27.104,
+        "retrieve": 2.888,
+        "inference_frames": 2.888,
+        "objects": 1.444,
+        "mesh_found": 2.888,
+        "standalone_blaze": 0.0,
+        "observations": 2.888,
+        "active_phone": 0.0,
+        "face_present": 2.888,
+        "fast": 0.0,
+        "speaking": 0.0
+      },
+      "costs": {
+        "copy": {
+          "n": 26,
+          "mean_ms": 0.3635,
+          "median_ms": 0.37606,
+          "p95_ms": 0.44715,
+          "max_ms": 0.45583,
+          "serial_per_s": 2751.0
+        },
+        "face": {
+          "n": 26,
+          "mean_ms": 16.16121,
+          "median_ms": 16.5119,
+          "p95_ms": 18.33761,
+          "max_ms": 18.93321,
+          "serial_per_s": 61.88
+        },
+        "detect": {
+          "n": 26,
+          "mean_ms": 35.44581,
+          "median_ms": 34.36788,
+          "p95_ms": 55.49322,
+          "max_ms": 56.13671,
+          "serial_per_s": 28.21
+        },
+        "delivery": {
+          "n": 26,
+          "mean_ms": 36.33054,
+          "median_ms": 35.207,
+          "p95_ms": 56.38675,
+          "max_ms": 57.068,
+          "serial_per_s": 27.53
+        },
+        "objects": {
+          "n": 13,
+          "mean_ms": 36.33387,
+          "median_ms": 36.26188,
+          "p95_ms": 38.02487,
+          "max_ms": 38.73679,
+          "serial_per_s": 27.52
+        },
+        "observation_gap": {
+          "n": 25,
+          "mean_ms": 353.25316,
+          "median_ms": 363.456,
+          "p95_ms": 366.83,
+          "max_ms": 367.089,
+          "serial_per_s": 2.83
+        }
+      },
+      "memory": {
+        "peak_MiB": 348.281,
+        "rss_MiB": 340.203,
+        "threads": 44,
+        "switches": 41001
+      }
+    },
+    "no_behavior": {
+      "elapsed": 9.0019,
+      "cpu_pct_core": 11.249,
+      "context_switches_per_s": 340.8,
+      "rates": {
+        "grab": 29.883,
+        "dropped": 0.111,
+        "sleep_2ms": 26.994,
+        "retrieve": 2.888,
+        "inference_frames": 2.888,
+        "objects": 1.444,
+        "mesh_found": 2.888,
+        "standalone_blaze": 0.0,
+        "observations": 2.888,
+        "active_phone": 0.0,
+        "face_present": 2.888,
+        "fast": 0.0,
+        "speaking": 0.0
+      },
+      "costs": {
+        "copy": {
+          "n": 26,
+          "mean_ms": 0.34018,
+          "median_ms": 0.35698,
+          "p95_ms": 0.42529,
+          "max_ms": 0.5885,
+          "serial_per_s": 2939.6
+        },
+        "face": {
+          "n": 26,
+          "mean_ms": 15.17806,
+          "median_ms": 14.3066,
+          "p95_ms": 18.56303,
+          "max_ms": 19.76525,
+          "serial_per_s": 65.88
+        },
+        "detect": {
+          "n": 26,
+          "mean_ms": 35.85457,
+          "median_ms": 31.43544,
+          "p95_ms": 56.79999,
+          "max_ms": 94.18542,
+          "serial_per_s": 27.89
+        },
+        "delivery": {
+          "n": 26,
+          "mean_ms": 36.6915,
+          "median_ms": 32.2835,
+          "p95_ms": 57.671,
+          "max_ms": 94.817,
+          "serial_per_s": 27.25
+        },
+        "objects": {
+          "n": 13,
+          "mean_ms": 39.32879,
+          "median_ms": 36.96283,
+          "p95_ms": 55.63831,
+          "max_ms": 79.50046,
+          "serial_per_s": 25.43
+        },
+        "observation_gap": {
+          "n": 25,
+          "mean_ms": 353.21892,
+          "median_ms": 365.062,
+          "p95_ms": 366.7094,
+          "max_ms": 366.889,
+          "serial_per_s": 2.83
+        }
+      },
+      "memory": {
+        "peak_MiB": 348.406,
+        "rss_MiB": 340.328,
+        "threads": 44,
+        "switches": 45247
+      }
+    },
+    "diagnostics": {
+      "elapsed": 9.0021,
+      "cpu_pct_core": 12.156,
+      "context_switches_per_s": 349.8,
+      "rates": {
+        "grab": 29.993,
+        "dropped": 0.0,
+        "sleep_2ms": 27.105,
+        "retrieve": 2.888,
+        "inference_frames": 2.888,
+        "objects": 1.444,
+        "mesh_found": 2.888,
+        "standalone_blaze": 2.888,
+        "observations": 2.888,
+        "active_phone": 0.0,
+        "face_present": 2.888,
+        "fast": 0.0,
+        "speaking": 0.0
+      },
+      "costs": {
+        "copy": {
+          "n": 26,
+          "mean_ms": 0.37912,
+          "median_ms": 0.38748,
+          "p95_ms": 0.47449,
+          "max_ms": 0.55171,
+          "serial_per_s": 2637.69
+        },
+        "face": {
+          "n": 26,
+          "mean_ms": 18.72688,
+          "median_ms": 18.85446,
+          "p95_ms": 21.37021,
+          "max_ms": 21.85412,
+          "serial_per_s": 53.4
+        },
+        "detect": {
+          "n": 26,
+          "mean_ms": 36.94707,
+          "median_ms": 35.76265,
+          "p95_ms": 56.06417,
+          "max_ms": 56.65138,
+          "serial_per_s": 27.07
+        },
+        "delivery": {
+          "n": 26,
+          "mean_ms": 37.87077,
+          "median_ms": 36.66,
+          "p95_ms": 57.02875,
+          "max_ms": 57.594,
+          "serial_per_s": 26.41
+        },
+        "objects": {
+          "n": 13,
+          "mean_ms": 34.05355,
+          "median_ms": 33.88208,
+          "p95_ms": 36.51675,
+          "max_ms": 37.16175,
+          "serial_per_s": 29.37
+        },
+        "observation_gap": {
+          "n": 25,
+          "mean_ms": 349.412,
+          "median_ms": 337.058,
+          "p95_ms": 366.6858,
+          "max_ms": 367.43,
+          "serial_per_s": 2.86
+        }
+      },
+      "memory": {
+        "peak_MiB": 348.922,
+        "rss_MiB": 340.844,
+        "threads": 44,
+        "switches": 49727
+      }
+    },
+    "preview": {
+      "elapsed": 9.0015,
+      "cpu_pct_core": 14.004,
+      "context_switches_per_s": 480.4,
+      "rates": {
+        "grab": 29.995,
+        "dropped": 0.0,
+        "retrieve": 11.887,
+        "preview": 9.998,
+        "sleep_2ms": 18.108,
+        "inference_frames": 2.888,
+        "objects": 1.444,
+        "mesh_found": 2.888,
+        "standalone_blaze": 2.888,
+        "observations": 2.888,
+        "active_phone": 0.0,
+        "face_present": 2.888,
+        "fast": 0.0,
+        "speaking": 0.0
+      },
+      "costs": {
+        "copy": {
+          "n": 107,
+          "mean_ms": 0.33776,
+          "median_ms": 0.3455,
+          "p95_ms": 0.48568,
+          "max_ms": 0.78917,
+          "serial_per_s": 2960.65
+        },
+        "preview_resize_copy_emit": {
+          "n": 90,
+          "mean_ms": 0.49873,
+          "median_ms": 0.51635,
+          "p95_ms": 0.68772,
+          "max_ms": 0.81483,
+          "serial_per_s": 2005.09
+        },
+        "face": {
+          "n": 26,
+          "mean_ms": 18.25071,
+          "median_ms": 18.65117,
+          "p95_ms": 20.41319,
+          "max_ms": 22.1975,
+          "serial_per_s": 54.79
+        },
+        "detect": {
+          "n": 26,
+          "mean_ms": 36.87911,
+          "median_ms": 36.1521,
+          "p95_ms": 56.2676,
+          "max_ms": 56.58579,
+          "serial_per_s": 27.12
+        },
+        "delivery": {
+          "n": 26,
+          "mean_ms": 37.93731,
+          "median_ms": 37.4865,
+          "p95_ms": 57.2345,
+          "max_ms": 57.499,
+          "serial_per_s": 26.36
+        },
+        "objects": {
+          "n": 13,
+          "mean_ms": 35.1457,
+          "median_ms": 35.30463,
+          "p95_ms": 36.91538,
+          "max_ms": 37.13383,
+          "serial_per_s": 28.45
+        },
+        "observation_gap": {
+          "n": 25,
+          "mean_ms": 349.45388,
+          "median_ms": 336.688,
+          "p95_ms": 368.371,
+          "max_ms": 370.237,
+          "serial_per_s": 2.86
+        }
+      },
+      "memory": {
+        "peak_MiB": 349.234,
+        "rss_MiB": 341.156,
+        "threads": 45,
+        "switches": 55585
+      }
+    },
+    "phone": {
+      "elapsed": 9.0022,
+      "cpu_pct_core": 16.921,
+      "context_switches_per_s": 338.6,
+      "rates": {
+        "grab": 29.993,
+        "dropped": 0.0,
+        "sleep_2ms": 27.105,
+        "retrieve": 2.888,
+        "inference_frames": 2.888,
+        "objects": 2.888,
+        "mesh_found": 2.888,
+        "standalone_blaze": 0.0,
+        "observations": 2.888,
+        "active_phone": 0.0,
+        "face_present": 2.888,
+        "fast": 0.0,
+        "speaking": 0.0
+      },
+      "costs": {
+        "copy": {
+          "n": 26,
+          "mean_ms": 0.3705,
+          "median_ms": 0.38271,
+          "p95_ms": 0.43704,
+          "max_ms": 0.45875,
+          "serial_per_s": 2699.09
+        },
+        "face": {
+          "n": 26,
+          "mean_ms": 16.2115,
+          "median_ms": 17.04385,
+          "p95_ms": 18.91071,
+          "max_ms": 20.972,
+          "serial_per_s": 61.68
+        },
+        "objects": {
+          "n": 26,
+          "mean_ms": 35.89375,
+          "median_ms": 35.96681,
+          "p95_ms": 37.77089,
+          "max_ms": 37.97538,
+          "serial_per_s": 27.86
+        },
+        "detect": {
+          "n": 26,
+          "mean_ms": 53.22345,
+          "median_ms": 53.38279,
+          "p95_ms": 56.14429,
+          "max_ms": 56.93679,
+          "serial_per_s": 18.79
+        },
+        "delivery": {
+          "n": 26,
+          "mean_ms": 54.10262,
+          "median_ms": 54.321,
+          "p95_ms": 57.03425,
+          "max_ms": 57.826,
+          "serial_per_s": 18.48
+        },
+        "observation_gap": {
+          "n": 25,
+          "mean_ms": 353.33096,
+          "median_ms": 363.25,
+          "p95_ms": 368.1262,
+          "max_ms": 369.243,
+          "serial_per_s": 2.83
+        }
+      },
+      "memory": {
+        "peak_MiB": 349.312,
+        "rss_MiB": 341.234,
+        "threads": 45,
+        "switches": 59978
+      }
+    },
+    "weak_box": {
+      "elapsed": 9.002,
+      "cpu_pct_core": 16.511,
+      "context_switches_per_s": 330.1,
+      "rates": {
+        "grab": 29.993,
+        "dropped": 0.0,
+        "sleep_2ms": 27.105,
+        "retrieve": 2.888,
+        "inference_frames": 2.888,
+        "objects": 2.888,
+        "mesh_found": 2.888,
+        "standalone_blaze": 0.0,
+        "observations": 2.888,
+        "active_phone": 0.0,
+        "face_present": 2.888,
+        "fast": 0.0,
+        "speaking": 0.0
+      },
+      "costs": {
+        "copy": {
+          "n": 26,
+          "mean_ms": 0.37604,
+          "median_ms": 0.39485,
+          "p95_ms": 0.4589,
+          "max_ms": 0.53121,
+          "serial_per_s": 2659.29
+        },
+        "face": {
+          "n": 26,
+          "mean_ms": 15.6297,
+          "median_ms": 16.73031,
+          "p95_ms": 18.39136,
+          "max_ms": 19.39712,
+          "serial_per_s": 63.98
+        },
+        "objects": {
+          "n": 26,
+          "mean_ms": 34.92933,
+          "median_ms": 35.76825,
+          "p95_ms": 37.92947,
+          "max_ms": 38.05479,
+          "serial_per_s": 28.63
+        },
+        "detect": {
+          "n": 26,
+          "mean_ms": 51.6809,
+          "median_ms": 53.94121,
+          "p95_ms": 56.76386,
+          "max_ms": 57.31729,
+          "serial_per_s": 19.35
+        },
+        "delivery": {
+          "n": 26,
+          "mean_ms": 52.56369,
+          "median_ms": 54.8935,
+          "p95_ms": 57.71975,
+          "max_ms": 58.242,
+          "serial_per_s": 19.02
+        },
+        "observation_gap": {
+          "n": 25,
+          "mean_ms": 351.92344,
+          "median_ms": 364.573,
+          "p95_ms": 366.6996,
+          "max_ms": 366.714,
+          "serial_per_s": 2.84
+        }
+      },
+      "memory": {
+        "peak_MiB": 349.344,
+        "rss_MiB": 341.266,
+        "threads": 45,
+        "switches": 64270
+      }
+    },
+    "mouth": {
+      "elapsed": 9.0014,
+      "cpu_pct_core": 27.391,
+      "context_switches_per_s": 854.0,
+      "rates": {
+        "grab": 29.995,
+        "dropped": 0.0,
+        "retrieve": 11.109,
+        "inference_frames": 11.109,
+        "objects": 1.333,
+        "mesh_found": 11.109,
+        "standalone_blaze": 0.0,
+        "sleep_2ms": 18.886,
+        "observations": 2.777,
+        "active_phone": 0.0,
+        "face_present": 2.777,
+        "fast": 2.777,
+        "speaking": 2.777
+      },
+      "costs": {
+        "copy": {
+          "n": 100,
+          "mean_ms": 0.36043,
+          "median_ms": 0.37031,
+          "p95_ms": 0.47389,
+          "max_ms": 0.60412,
+          "serial_per_s": 2774.49
+        },
+        "face": {
+          "n": 100,
+          "mean_ms": 15.38798,
+          "median_ms": 16.44998,
+          "p95_ms": 19.25015,
+          "max_ms": 20.43071,
+          "serial_per_s": 64.99
+        },
+        "detect": {
+          "n": 100,
+          "mean_ms": 20.75683,
+          "median_ms": 18.03985,
+          "p95_ms": 54.40895,
+          "max_ms": 58.49667,
+          "serial_per_s": 48.18
+        },
+        "delivery": {
+          "n": 25,
+          "mean_ms": 35.67856,
+          "median_ms": 21.64,
+          "p95_ms": 58.1266,
+          "max_ms": 59.587,
+          "serial_per_s": 28.03
+        },
+        "objects": {
+          "n": 12,
+          "mean_ms": 35.76755,
+          "median_ms": 36.1171,
+          "p95_ms": 38.28988,
+          "max_ms": 39.16917,
+          "serial_per_s": 27.96
+        },
+        "observation_gap": {
+          "n": 24,
+          "mean_ms": 361.08471,
+          "median_ms": 365.8935,
+          "p95_ms": 368.87195,
+          "max_ms": 370.441,
+          "serial_per_s": 2.77
+        }
+      },
+      "memory": {
+        "peak_MiB": 349.484,
+        "rss_MiB": 341.406,
+        "threads": 45,
+        "switches": 74016
+      }
+    },
+    "mouth_off": {
+      "elapsed": 9.001,
+      "cpu_pct_core": 11.742,
+      "context_switches_per_s": 297.6,
+      "rates": {
+        "grab": 29.885,
+        "dropped": 0.0,
+        "sleep_2ms": 26.997,
+        "retrieve": 2.889,
+        "inference_frames": 2.777,
+        "objects": 1.333,
+        "mesh_found": 2.777,
+        "standalone_blaze": 0.0,
+        "observations": 2.777,
+        "active_phone": 0.0,
+        "face_present": 2.777,
+        "fast": 0.0,
+        "speaking": 0.0
+      },
+      "costs": {
+        "copy": {
+          "n": 26,
+          "mean_ms": 0.38133,
+          "median_ms": 0.38471,
+          "p95_ms": 0.48109,
+          "max_ms": 0.6095,
+          "serial_per_s": 2622.39
+        },
+        "face": {
+          "n": 25,
+          "mean_ms": 16.60498,
+          "median_ms": 16.64637,
+          "p95_ms": 18.99684,
+          "max_ms": 19.1365,
+          "serial_per_s": 60.22
+        },
+        "detect": {
+          "n": 25,
+          "mean_ms": 34.81828,
+          "median_ms": 19.98633,
+          "p95_ms": 55.83519,
+          "max_ms": 57.65863,
+          "serial_per_s": 28.72
+        },
+        "delivery": {
+          "n": 25,
+          "mean_ms": 35.72228,
+          "median_ms": 20.773,
+          "p95_ms": 56.8202,
+          "max_ms": 58.521,
+          "serial_per_s": 27.99
+        },
+        "objects": {
+          "n": 12,
+          "mean_ms": 35.53692,
+          "median_ms": 36.16623,
+          "p95_ms": 37.09855,
+          "max_ms": 37.37617,
+          "serial_per_s": 28.14
+        },
+        "observation_gap": {
+          "n": 24,
+          "mean_ms": 354.16838,
+          "median_ms": 364.8715,
+          "p95_ms": 366.6766,
+          "max_ms": 366.688,
+          "serial_per_s": 2.82
+        }
+      },
+      "memory": {
+        "peak_MiB": 349.625,
+        "rss_MiB": 348.453,
+        "threads": 45,
+        "switches": 77828
+      }
+    },
+    "empty": {
+      "elapsed": 9.0014,
+      "cpu_pct_core": 9.447,
+      "context_switches_per_s": 411.6,
+      "rates": {
+        "grab": 29.995,
+        "dropped": 0.0,
+        "sleep_2ms": 27.107,
+        "retrieve": 2.888,
+        "inference_frames": 2.888,
+        "objects": 1.444,
+        "mesh_found": 0.0,
+        "standalone_blaze": 2.888,
+        "observations": 2.888,
+        "active_phone": 0.0,
+        "face_present": 0.0,
+        "fast": 0.0,
+        "speaking": 0.0
+      },
+      "costs": {
+        "copy": {
+          "n": 26,
+          "mean_ms": 0.34333,
+          "median_ms": 0.29373,
+          "p95_ms": 0.51181,
+          "max_ms": 0.55767,
+          "serial_per_s": 2912.65
+        },
+        "face": {
+          "n": 26,
+          "mean_ms": 7.47269,
+          "median_ms": 6.81912,
+          "p95_ms": 9.71934,
+          "max_ms": 14.11596,
+          "serial_per_s": 133.82
+        },
+        "detect": {
+          "n": 26,
+          "mean_ms": 28.97144,
+          "median_ms": 27.13298,
+          "p95_ms": 54.03817,
+          "max_ms": 57.28617,
+          "serial_per_s": 34.52
+        },
+        "delivery": {
+          "n": 26,
+          "mean_ms": 29.78796,
+          "median_ms": 27.9025,
+          "p95_ms": 54.698,
+          "max_ms": 58.237,
+          "serial_per_s": 33.57
+        },
+        "objects": {
+          "n": 13,
+          "mean_ms": 41.26712,
+          "median_ms": 41.34958,
+          "p95_ms": 44.0323,
+          "max_ms": 44.07525,
+          "serial_per_s": 24.23
+        },
+        "observation_gap": {
+          "n": 25,
+          "mean_ms": 348.0384,
+          "median_ms": 336.104,
+          "p95_ms": 366.9358,
+          "max_ms": 368.132,
+          "serial_per_s": 2.87
+        }
+      },
+      "memory": {
+        "peak_MiB": 349.766,
+        "rss_MiB": 313.281,
+        "threads": 45,
+        "switches": 82966
+      }
+    },
+    "quiet_2hz": {
+      "elapsed": 9.0023,
+      "cpu_pct_core": 7.5,
+      "context_switches_per_s": 243.8,
+      "rates": {
+        "grab": 29.992,
+        "dropped": 0.0,
+        "sleep_2ms": 28.104,
+        "retrieve": 1.888,
+        "inference_frames": 1.888,
+        "objects": 0.889,
+        "mesh_found": 1.888,
+        "standalone_blaze": 0.0,
+        "observations": 1.888,
+        "active_phone": 0.0,
+        "face_present": 1.888,
+        "fast": 0.0,
+        "speaking": 0.0
+      },
+      "costs": {
+        "copy": {
+          "n": 17,
+          "mean_ms": 0.30726,
+          "median_ms": 0.2785,
+          "p95_ms": 0.50422,
+          "max_ms": 0.54813,
+          "serial_per_s": 3254.6
+        },
+        "face": {
+          "n": 17,
+          "mean_ms": 16.17138,
+          "median_ms": 16.38133,
+          "p95_ms": 18.76183,
+          "max_ms": 18.93346,
+          "serial_per_s": 61.84
+        },
+        "detect": {
+          "n": 17,
+          "mean_ms": 34.51048,
+          "median_ms": 20.52008,
+          "p95_ms": 54.9803,
+          "max_ms": 57.49833,
+          "serial_per_s": 28.98
+        },
+        "delivery": {
+          "n": 17,
+          "mean_ms": 35.30147,
+          "median_ms": 21.372,
+          "p95_ms": 55.9426,
+          "max_ms": 58.289,
+          "serial_per_s": 28.33
+        },
+        "objects": {
+          "n": 8,
+          "mean_ms": 36.69645,
+          "median_ms": 36.76373,
+          "p95_ms": 38.04907,
+          "max_ms": 38.05117,
+          "serial_per_s": 27.25
+        },
+        "observation_gap": {
+          "n": 16,
+          "mean_ms": 522.98406,
+          "median_ms": 531.688,
+          "p95_ms": 534.22375,
+          "max_ms": 536.002,
+          "serial_per_s": 1.91
+        }
+      },
+      "memory": {
+        "peak_MiB": 349.766,
+        "rss_MiB": 316.672,
+        "threads": 45,
+        "switches": 86267
+      }
+    }
+  }
+}

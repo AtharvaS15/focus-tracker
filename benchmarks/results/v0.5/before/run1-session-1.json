@@ -1,0 +1,169 @@
+{
+  "params": {
+    "hours": 12,
+    "no_render": false
+  },
+  "macOS": "27.2.1",
+  "machine": "arm64",
+  "hardware": [
+    "machdep.cpu.brand_string: Apple M4",
+    "hw.memsize: 17179869184",
+    "hw.ncpu: 10",
+    "hw.perflevel0.physicalcpu: 4",
+    "hw.perflevel1.physicalcpu: 6"
+  ],
+  "python": "3.12.13",
+  "source_sha256": "afa18aaab4c822c2b0cab46f615eb6a28605e28a7555a7f5a8b19584d9452362",
+  "packages": {
+    "numpy": "2.5.5",
+    "mediapipe": "0.10.33",
+    "opencv-contrib-python": "5.1.0.95",
+    "PySide6_Essentials": "6.12.1"
+  },
+  "results": {
+    "wall_s": 51.924797292100266,
+    "cpu_s": 50.401861000000004,
+    "observations": 129601,
+    "timer_ticks": 172801,
+    "extra_mouth_frames": 2700,
+    "snapshots": [
+      {
+        "hour": 0,
+        "events": 0,
+        "focused_s": 0.0,
+        "cpu_s": 0.01,
+        "peak_MiB": 129.875,
+        "rss_MiB": 129.891,
+        "threads": 3,
+        "switches": 1567
+      },
+      {
+        "hour": 1,
+        "events": 13,
+        "focused_s": 3334.083334,
+        "cpu_s": 2.416,
+        "peak_MiB": 132.172,
+        "rss_MiB": 132.172,
+        "threads": 3,
+        "switches": 14227
+      },
+      {
+        "hour": 2,
+        "events": 26,
+        "focused_s": 6668.166668,
+        "cpu_s": 5.119,
+        "peak_MiB": 132.234,
+        "rss_MiB": 132.203,
+        "threads": 2,
+        "switches": 27635
+      },
+      {
+        "hour": 3,
+        "events": 39,
+        "focused_s": 10002.250002,
+        "cpu_s": 8.292,
+        "peak_MiB": 132.234,
+        "rss_MiB": 132.234,
+        "threads": 2,
+        "switches": 38350
+      },
+      {
+        "hour": 4,
+        "events": 52,
+        "focused_s": 13336.333336,
+        "cpu_s": 11.794,
+        "peak_MiB": 135.375,
+        "rss_MiB": 135.375,
+        "threads": 2,
+        "switches": 48902
+      },
+      {
+        "hour": 5,
+        "events": 65,
+        "focused_s": 16670.41667,
+        "cpu_s": 15.582,
+        "peak_MiB": 135.406,
+        "rss_MiB": 135.406,
+        "threads": 2,
+        "switches": 60195
+      },
+      {
+        "hour": 6,
+        "events": 78,
+        "focused_s": 20004.500004,
+        "cpu_s": 19.721,
+        "peak_MiB": 135.422,
+        "rss_MiB": 135.422,
+        "threads": 2,
+        "switches": 70927
+      },
+      {
+        "hour": 7,
+        "events": 91,
+        "focused_s": 23338.583338,
+        "cpu_s": 24.12,
+        "peak_MiB": 135.453,
+        "rss_MiB": 135.453,
+        "threads": 2,
+        "switches": 81889
+      },
+      {
+        "hour": 8,
+        "events": 104,
+        "focused_s": 26672.666672,
+        "cpu_s": 28.829,
+        "peak_MiB": 135.484,
+        "rss_MiB": 135.484,
+        "threads": 2,
+        "switches": 92902
+      },
+      {
+        "hour": 9,
+        "events": 117,
+        "focused_s": 30006.750006,
+        "cpu_s": 33.816,
+        "peak_MiB": 135.547,
+        "rss_MiB": 135.547,
+        "threads": 2,
+        "switches": 103479
+      },
+      {
+        "hour": 10,
+        "events": 130,
+        "focused_s": 33340.83334,
+        "cpu_s": 39.07,
+        "peak_MiB": 135.578,
+        "rss_MiB": 135.578,
+        "threads": 2,
+        "switches": 114152
+      },
+      {
+        "hour": 11,
+        "events": 143,
+        "focused_s": 36674.916674,
+        "cpu_s": 44.643,
+        "peak_MiB": 135.609,
+        "rss_MiB": 135.609,
+        "threads": 2,
+        "switches": 125082
+      },
+      {
+        "hour": 12,
+        "events": 156,
+        "focused_s": 40009.000008,
+        "cpu_s": 50.402,
+        "peak_MiB": 135.641,
+        "rss_MiB": 135.641,
+        "threads": 2,
+        "switches": 139227
+      }
+    ],
+    "saves_after_begin": 8653,
+    "event_rewrites": 313,
+    "max_waiting": 3,
+    "max_mouth": 31,
+    "max_angles": 7,
+    "history_count": 156,
+    "review_score": "92.6%"
+  }
+}
