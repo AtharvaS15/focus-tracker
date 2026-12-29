@@ -1,0 +1,11 @@
+{
+  "synchronousWindowSystemEvents": false,
+  "windowFrameMargins": false,
+  "screens": [
+    {
+      "name": "test",
+      "x": 0, "y": 0, "width": 1920, "height": 1200,
+      "dpr": 1, "logicalDpi": 96, "logicalBaseDpi": 96
+    }
+  ]
+}

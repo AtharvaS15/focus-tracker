@@ -25,6 +25,6 @@ if ! env -i HOME="$TMP/home" TMPDIR="$TMP" PATH=/usr/bin:/bin LANG=en_US.UTF-8 $
   sed -n '/"details"/,$p' "$TMP/result.json"
   exit 1
 fi
-echo "    $(grep -c ': true' "$TMP/result.json") checks passed without network, camera, project folder or Python"
+echo "    $(grep -c '^  ".*": true' "$TMP/result.json") checks passed without network, camera, project folder or Python"
 [ -z "${SHOTS:-}" ] || cp "$TMP"/shots/*.png "$SHOTS/"
 [ -z "${VERBOSE:-}" ] || cat "$TMP/result.json"

@@ -5,10 +5,8 @@ cd "$(dirname "$0")"
 [ "$(uname -s)" = Darwin ] || { echo "This app is for macOS."; exit 1; }
 
 PYTHON=""
-for v in 3.12; do
-  for p in "python$v" "/opt/homebrew/bin/python$v" "/usr/local/bin/python$v" "/Library/Frameworks/Python.framework/Versions/$v/bin/python$v"; do
-    if command -v "$p" >/dev/null 2>&1; then PYTHON=$(command -v "$p"); break 2; fi
-  done
+for p in python3.12 /opt/homebrew/bin/python3.12 /usr/local/bin/python3.12 /Library/Frameworks/Python.framework/Versions/3.12/bin/python3.12; do
+  if command -v "$p" >/dev/null 2>&1; then PYTHON=$(command -v "$p"); break; fi
 done
 if [ -x .venv/bin/python ] && .venv/bin/python -c 'import sys; sys.exit(sys.version_info[:2] != (3,12))'; then
   echo "Using the existing .venv ($(.venv/bin/python -V))"
