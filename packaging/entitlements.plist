@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0"><dict>
+<!-- The hardened runtime blocks the camera unless this is declared. macOS still asks. -->
+<key>com.apple.security.device.camera</key><true/>
+<!-- Without a paid certificate the libraries have no common team, which the hardened
+     runtime would refuse. Every library still has to carry a valid signature. -->
+<key>com.apple.security.cs.disable-library-validation</key><true/>
+</dict></plist>
